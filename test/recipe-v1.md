@@ -228,6 +228,14 @@ Résultats attendus : les trois pages utilisent les composants natifs Dolibarr, 
 
 Résultats attendus : aucun badge spécifique au module n’est utilisé, les éléments facultatifs restent neutres et ne bloquent pas la complétude, le Consuel est stocké dans le répertoire documentaire de l’entité propriétaire, et aucune requête directe ne contourne les prérequis MES.
 
+### Dossier technique CONSUEL SC 144C2-2
+
+1. Réactiver le module sur une instance de recette, puis ouvrir le bloc CONSUEL d’un raccordement fictif. Vérifier le préremplissage avec un tiers, une adresse de site et un seul modèle d’onduleur accessible, puis avec plusieurs modèles et avec des données absentes.
+2. Créer deux brouillons pour deux générateurs. Enregistrer un formulaire incomplet, le rouvrir dans un autre onglet et contrôler la reprise. Modifier le même brouillon dans deux onglets et vérifier le refus de l’écrasement de la révision récente.
+3. Prévisualiser le brouillon enregistré. Contrôler les trois pages et vérifier que l’aperçu ne crée ni fichier joint ni événement. Tester la génération avec un champ requis manquant, puis avec une configuration complète, avec et sans batterie. Tester le cas 4, la puissance surveillée et les champs devenus inapplicables.
+4. Générer deux fois la même révision. Vérifier le fichier unique, l’accès depuis **Fichiers joints**, puis une seconde révision distincte après modification du brouillon. Vérifier que le PDF technique ne renseigne ni date ni référence d’attestation et ne rend pas la mise en service admissible.
+5. Rejouer avec un lecteur seul, un utilisateur sans droit, un utilisateur externe et un commercial sans accès au bénéficiaire. Tester l’aperçu, le téléchargement, la génération par URL directe et l’envoi sans token. Avec deux entités et une référence homonyme, vérifier que le PDF téléchargé provient de l’entité du raccordement autorisé et que le contexte de session est conservé.
+
 ## Scénario 12 - Autocomplétion des adresses françaises
 
 1. Ouvrir un lien public de collecte utilisable et commencer à saisir une adresse française du bénéficiaire.

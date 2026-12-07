@@ -42,7 +42,7 @@ class modProceduresPV extends DolibarrModules
 			'models' => 1,
 			'triggers' => 1,
 			'hooks' => array(
-				'data' => array('emailtemplates', 'elementproperties'),
+				'data' => array('emailtemplates', 'elementproperties', 'document', 'viewimage'),
 				'entity' => '0',
 			),
 		);

@@ -453,7 +453,16 @@ class Raccordement extends CommonObject
 	 */
 	public function delete($user, $notrigger = 0)
 	{
-		$this->db->begin();
+		require_once __DIR__.'/raccordementconsuel.class.php';
+		$consuel = new RaccordementConsuel($this->db);
+		if ($this->db->begin() <= 0) {
+			return -1;
+		}
+		if (!$consuel->lockParent($this) || !$consuel->deleteDrafts($this)) {
+			$this->db->rollback();
+			$this->error = 'ErrorFailedToDeleteRecord';
+			return -1;
+		}
 		$result = $this->deleteCommon($user, 1);
 		if ($result > 0 && !$notrigger) {
 			$triggerResult = $this->callProceduresPVTrigger('PVPROC_RACCORDEMENT_DELETE', $user, 'raccordement_deleted');
@@ -466,7 +475,10 @@ class Raccordement extends CommonObject
 			$this->db->rollback();
 			return $result;
 		}
-		$this->db->commit();
+		if ($this->db->commit() <= 0) {
+			$this->db->rollback();
+			return -1;
+		}
 
 		return $result;
 	}

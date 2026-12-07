@@ -7,12 +7,27 @@
  * (at your option) any later version.
  */
 
-require '../../../main.inc.php';
+$res = 0;
+if (is_file(__DIR__.'/../../main.inc.php')) {
+	$res = require __DIR__.'/../../main.inc.php';
+}
+if (!$res && is_file(__DIR__.'/../../../main.inc.php')) {
+	$res = require __DIR__.'/../../../main.inc.php';
+}
+if (!$res) {
+	http_response_code(500);
+	exit('Dolibarr environment unavailable');
+}
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
 require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
 require_once dol_buildpath('/procedurespv/class/raccordement.class.php', 0);
 require_once dol_buildpath('/procedurespv/class/raccordementworkflow.class.php', 0);
 require_once dol_buildpath('/procedurespv/lib/procedurespv.lib.php', 0);
+
+/** @var DoliDB $db */
+/** @var Translate $langs */
+/** @var User $user */
+global $db, $langs, $user;
 
 /**
  * Read Dolibarr date selector value.
@@ -238,6 +253,14 @@ if ($hasConsuelFile) {
 	print ' '.$consuelPiece->getLibStatut(5);
 }
 print '</td></tr>';
+if (empty($user->socid) && $user->hasRight('procedurespv', 'raccordement', 'read')) {
+	require_once __DIR__.'/../class/raccordementconsuel.class.php';
+	if (RaccordementConsuel::canAccessBeneficiary($object, $user)) {
+		$consuelUrl = dol_buildpath('/procedurespv/raccordement/consuel.php', 1).'?id='.(int) $object->id;
+		print '<tr><td>'.$langs->trans('ConsuelTechnicalDossier').'</td><td><a href="'.dol_escape_htmltag($consuelUrl).'">'
+			.$langs->trans('ConsuelOpenTechnicalDossiers').'</a></td></tr>';
+	}
+}
 print '<tr><td>'.$langs->trans('InjectionAuthorized').'</td><td>'.$form->selectyesno('injection_autorisee', (int) $object->injection_autorisee, 1).'</td></tr>';
 print '<tr><td>'.$langs->trans('InjectionAuthorizationDate').'</td><td>';
 $form->selectDate($object->date_autorisation_injection ? (int) $object->date_autorisation_injection : -1, 'date_autorisation_injection', 1, 1, 1, '', 1, 1);
