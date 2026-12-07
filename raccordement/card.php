@@ -7,7 +7,17 @@
  * (at your option) any later version.
  */
 
-require '../../../main.inc.php';
+$res = 0;
+if (is_file(__DIR__.'/../../main.inc.php')) {
+	$res = require __DIR__.'/../../main.inc.php';
+}
+if (!$res && is_file(__DIR__.'/../../../main.inc.php')) {
+	$res = require __DIR__.'/../../../main.inc.php';
+}
+if (!$res) {
+	http_response_code(500);
+	exit('Dolibarr environment unavailable');
+}
 require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.formprojet.class.php';
@@ -25,6 +35,13 @@ require_once dol_buildpath('/procedurespv/class/publiclink.class.php', 0);
 require_once dol_buildpath('/procedurespv/class/raccordementequipment.class.php', 0);
 require_once dol_buildpath('/procedurespv/class/raccordementworkflow.class.php', 0);
 require_once dol_buildpath('/procedurespv/lib/procedurespv.lib.php', 0);
+
+/** @var Conf $conf */
+/** @var DoliDB $db */
+/** @var HookManager $hookmanager */
+/** @var Translate $langs */
+/** @var User $user */
+global $conf, $db, $hookmanager, $langs, $user;
 
 $langs->loadLangs(array('companies', 'documents', 'projects', 'users', 'procedurespv@procedurespv'));
 
@@ -568,6 +585,12 @@ $upload_dir = '';
 if ((int) $object->id > 0) {
 	$upload_dir = procedurespvGetRaccordementUploadDir($object);
 	if ($upload_dir !== '') {
+		if ($action === 'renamefile' && GETPOST('renamefilesave', 'alpha') !== '') {
+			require_once __DIR__.'/../class/consueldocument.class.php';
+			if (ConsuelDocument::blocksRename(GETPOST('renamefilefrom', 'alpha'), GETPOST('renamefileto', 'alpha'))) {
+				accessforbidden($langs->trans('ConsuelFilenameReserved'));
+			}
+		}
 		if ($action === 'confirm_deletefile' && GETPOST('confirm', 'alpha') === 'yes' && GETPOST('backtopage', 'alpha') === '') {
 			$backtopage = $_SERVER['PHP_SELF'].'?id='.(int) $object->id.'&file_mutation_callback=1&token='.newToken();
 		}

@@ -50,6 +50,52 @@ class ActionsProceduresPV
 	}
 
 	/**
+	 * Resolve generated CONSUEL files from the authorized raccordement, including shared records.
+	 *
+	 * @param array<string,mixed> $parameters
+	 * @param CommonObject|null $object
+	 * @param string|null $action
+	 * @param HookManager $hookmanager
+	 * @return int
+	 */
+	public function checkSecureAccess($parameters, &$object, &$action, $hookmanager)
+	{
+		$source = $parameters['original_file'] ?? '';
+		if (($parameters['modulepart'] ?? '') !== 'procedurespv' || !is_string($source)
+			|| stripos(basename($source), 'CONSUEL-SC144C2-2-') !== 0) {
+			return 0;
+		}
+
+		// Older cores only accept positive hook replacements and ignore accessallowed=0.
+		// A regular file followed by a slash cannot resolve as a downloadable document.
+		$this->results = array('original_file' => __FILE__.'/', 'accessallowed' => 0);
+		$reader = $parameters['fuser'] ?? null;
+		$filename = basename($source);
+		if (($parameters['mode'] ?? 'read') !== 'read' || !($reader instanceof User) || (int) $reader->id <= 0
+			|| !empty($reader->socid) || !$reader->hasRight('procedurespv', 'raccordement', 'read')
+			|| !preg_match('/^CONSUEL-SC144C2-2-([1-9]\d*)-[1-9]\d*-R[1-9]\d*\.pdf(?:_preview(?:-\d+)?\.png)?$/D', $filename, $matches)) {
+			return 1;
+		}
+
+		require_once __DIR__.'/raccordement.class.php';
+		require_once __DIR__.'/raccordementconsuel.class.php';
+		require_once __DIR__.'/consueldocument.class.php';
+		$parent = new Raccordement($this->db);
+		if ($parent->fetch((int) $matches[1]) <= 0 || !RaccordementConsuel::canAccessBeneficiary($parent, $reader)
+			|| basename(dirname($source)) !== dol_sanitizeFileName((string) $parent->ref)) {
+			return 1;
+		}
+
+		$dir = ConsuelDocument::directory($parent);
+		$path = $dir.DIRECTORY_SEPARATOR.$filename;
+		if ($dir !== '' && !is_link($path) && is_file($path) && realpath($path) === $path) {
+			$this->results = array('original_file' => $path, 'accessallowed' => 1);
+		}
+
+		return 1;
+	}
+
+	/**
 	 * Return native email template types exposed by the module.
 	 *
 	 * @return array<string,array{label:string,picto:string}>

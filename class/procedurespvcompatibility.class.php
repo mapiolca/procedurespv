@@ -24,6 +24,13 @@
  */
 class ProceduresPVCompatibility
 {
+	public static function canRenderConsuelPdf(): bool
+	{
+		return defined('TCPDI_PATH') && is_readable(TCPDI_PATH.'tcpdi.php')
+			&& !getDolGlobalString('MAIN_DISABLE_TCPDI')
+			&& is_readable(__DIR__.'/../doc/sc-144c2-2-juillet-2025.pdf');
+	}
+
 	/**
 	 * Test Dolibarr version.
 	 *
@@ -62,8 +69,19 @@ class ProceduresPVCompatibility
 			&& function_exists('isModEnabled')
 			&& isModEnabled('agenda');
 		$powerPlantPVEquipment = isModEnabled('powerplantpv');
+		$consuelPdf = self::canRenderConsuelPdf();
 
 		return array(
+			'consuel_pdf' => array(
+				'label' => 'ConsuelTechnicalDossier',
+				'description' => 'ConsuelGeneratePdf',
+				'min_dolibarr' => '20.0.0',
+				'core_available_from' => '20.0.0',
+				'module_available_from' => '20.0.0',
+				'min_php' => '8.0.0',
+				'available' => $consuelPdf,
+				'reason' => $consuelPdf ? '' : 'ConsuelPdfUnavailable',
+			),
 			'module_base' => array(
 				'label' => 'CompatibilityFeatureModuleBase',
 				'description' => 'CompatibilityFeatureModuleBaseDescription',

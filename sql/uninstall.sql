@@ -7,3 +7,4 @@
 -- llx_pvproc_piece
 -- llx_pvproc_convention
 -- llx_pvproc_relance
+-- llx_pvproc_consuel

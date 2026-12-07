@@ -47,6 +47,14 @@ Compatibilité annoncée : Dolibarr v20+ et PHP 8.0+.
 4. L'équipe contrôle les pièces et le mandat, puis prépare la demande ENEDIS.
 5. Le suivi se poursuit dans les onglets Convention / contrat, Mise en service et Relances, ainsi que dans CARD-i lorsque le seuil de puissance applicable est dépassé.
 
+### Dossier technique CONSUEL SC 144C2-2
+
+Dans **Mise en service**, ouvrir **Préparer ou consulter les dossiers techniques**. Créer un brouillon par générateur différent. Les coordonnées du raccordement, du bénéficiaire et de l’installateur sont proposées à la création. Si un seul modèle d’onduleur est lié et accessible, son libellé et sa quantité sont aussi proposés. Vérifier les valeurs avant de compléter les caractéristiques propres au chantier.
+
+Enregistrer le brouillon pour pouvoir le prévisualiser puis générer le PDF. Chaque révision générée apparaît dans **Fichiers joints** et peut être téléchargée pour signature par l’installateur. Ajouter le SC 144E pour le cas 4 ou le SC 143 si le branchement est en puissance surveillée, selon les [documents officiels](https://www.consuel.com/dossiers-techniques/). Déposer ensuite l’attestation visée dans le champ **Attestation Consuel** du raccordement.
+
+Après mise à jour d’une installation existante, réactiver le module depuis Dolibarr pour créer la table des brouillons et actualiser les hooks documentaires. Le traitement utilise le [gabarit public SC 144C2-2 de juillet 2025](https://www.consuel.com/wp-content/uploads/2025/07/SC-144C2_2.pdf) et le moteur TCPDI de Dolibarr.
+
 ## Limites connues
 
 - Pas de dépôt automatique sur le portail ENEDIS.

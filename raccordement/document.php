@@ -11,7 +11,17 @@
  * Native attached-files tab for a raccordement.
  */
 
-require '../../../main.inc.php';
+$res = 0;
+if (is_file(__DIR__.'/../../main.inc.php')) {
+	$res = require __DIR__.'/../../main.inc.php';
+}
+if (!$res && is_file(__DIR__.'/../../../main.inc.php')) {
+	$res = require __DIR__.'/../../../main.inc.php';
+}
+if (!$res) {
+	http_response_code(500);
+	exit('Dolibarr environment unavailable');
+}
 require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/lib/images.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.formfile.class.php';
@@ -74,6 +84,12 @@ $hasFileMutation = GETPOST('sendit', 'alpha') !== ''
 	|| in_array($action, array('deletefile', 'confirm_deletefile', 'deletelink', 'confirm_updateline', 'renamefile'), true);
 if ($hasFileMutation && (!GETPOST('token', 'alpha') || (function_exists('checkToken') && !checkToken()))) {
 	accessforbidden($langs->trans('ErrorBadToken'));
+}
+if ($action === 'renamefile' && GETPOST('renamefilesave', 'alpha') !== '') {
+	require_once __DIR__.'/../class/consueldocument.class.php';
+	if (ConsuelDocument::blocksRename(GETPOST('renamefilefrom', 'alpha'), GETPOST('renamefileto', 'alpha'))) {
+		accessforbidden($langs->trans('ConsuelFilenameReserved'));
+	}
 }
 
 $reconcileWorkflow = GETPOSTINT('reconcile_workflow');
