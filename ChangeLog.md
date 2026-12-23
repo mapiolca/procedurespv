@@ -1,5 +1,12 @@
 # ChangeLog
 
+## 1.0.0 — En préparation
+
+- Remplacement du parcours de raccordement par l’onglet Consuel des projets. L’ancien code est conservé dans la version 0.1.0. Les anciennes tables et les documents existants ne sont pas supprimés.
+- Préparation de trois dossiers techniques, schéma de principe pour les cas 1 et 2, traitement distinct des exceptions motivées et génération d’une archive de relecture.
+- Liaison facultative avec PowerPlantPV et Attestations légales. Choix des PDF et mémorisation des préférences produits par entité.
+- Création de quatre tables de travail. Après remplacement complet du code, réactiver le module, attribuer les nouveaux droits et installer les fonds du sélecteur V3.5 dans chaque entité. Consulter le README pour les limites de recette.
+
 ## 0.1.0
 
 - Initialisation du squelette du module `procedurespv`.

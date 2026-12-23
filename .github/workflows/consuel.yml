@@ -1,0 +1,23 @@
+name: Consuel
+on:
+  push:
+    branches: [feat/consuel-projet, main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.0', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, pdo_sqlite
+          coverage: none
+      - run: git ls-files -z '*.php' | xargs -0 -n1 php -l
+      - run: php test/consuel.php
+      - run: node --check js/consuel.js

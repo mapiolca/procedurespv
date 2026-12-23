@@ -1,61 +1,34 @@
-# Procédures PV
+# Procédures PV • Consuel
 
-Module Dolibarr externe pour piloter les procédures photovoltaïques.
+Version cible **1.0.0**, branche de développement. Le module prépare un dossier de travail depuis **Projet → Consuel**. Le technicien relit le dossier et conserve la responsabilité du cas et des valeurs renseignées. Aucune signature, attestation officielle, demande en ligne ou transmission au Consuel n’est effectuée.
 
-La V1 cible l'objet métier `Raccordement` et le suivi des procédures de raccordement ENEDIS. Dans ce dépôt, la racine correspond directement à la racine du module `procedurespv`. En déploiement Dolibarr, son emplacement cible est `htdocs/custom/procedurespv/`.
+## Préparer la recette
 
-Compatibilité annoncée : Dolibarr v20+ et PHP 8.0+.
+1. Sauvegarder la base et les documents. Pour un remplacement de la 0.1.0, désactiver l’ancien module puis remplacer son répertoire de code en entier. Éviter la superposition qui laisserait les anciennes pages accessibles. Conserver les données antérieures. L’ancien parcours de raccordement reste disponible dans la version 0.1.0.
+2. Placer le répertoire unique `procedurespv` dans une racine de modules Dolibarr. Activer Projets, Tiers et Procédures PV. Le module conserve son identifiant 450009. Attribuer explicitement les nouveaux droits Consuel (15 à 19) aux profils concernés. La lecture et la modification exigent aussi les droits du projet et l’accès au tiers. Les comptes externes ne sont pas admis.
+3. Dans les réglages, un administrateur ayant le droit de configuration installe, par entité, les trois fonds via le fichier HTML original du sélecteur V3.5. Prévoir une limite PHP d’envoi et de requête suffisante pour ce fichier (limite applicative de 4 Mio). L’extraction vérifie les empreintes des trois PDF avant écriture. Aucun script du sélecteur n’est exécuté. Les fonds restent dans les documents privés de l’entité.
+4. Vérifier l’onglet **Compatibilité**, l’extension PHP Zip et TCPDI. Vérifier avant toute utilisation que les révisions des formulaires du sélecteur sont encore applicables. Un nouveau fond exige une révision de la carte des champs et de son empreinte. Les sources Git ne contiennent ni fonds, ni fichiers d’entreprise, ni historique de clients.
+5. Ouvrir un projet, choisir la centrale en cas de pluralité, vérifier le formulaire suggéré ou le choisir manuellement. Sans centrale visible, utiliser la saisie manuelle. L’adresse de la centrale prime sur l’adresse du tiers. Le numéro de point de livraison et la demande de raccordement proviennent de la centrale. Les valeurs d’un brouillon existant priment sur les suggestions ultérieures.
 
-## Périmètre V1 implémenté
+## Préparer un dossier
 
-- Descripteur de module.
-- Permissions de base.
-- Configuration interne.
-- Objet métier `Raccordement`.
-- Liste et fiche de raccordement.
-- Lien public de collecte client sécurisé, révocable et expirable.
-- Sauvegarde provisoire de la collecte avant signature, avec reprise du même lien sur mobile sans soumettre le dossier.
-- Dépôt public de pièces avec contrôle taille, extension et MIME.
-- Signature simple du mandat ENEDIS, génération PDF et hash SHA-256.
-- Mandat de représentation ENEDIS conforme au modèle FR30-V04 / FOR_RAC_02E, limité aux données du modèle, avec quatre pouvoirs obligatoires, téléchargement public après soumission et tampon entreprise configurable.
-- Collecte publique entreprise enrichie selon la fiche DDR ENEDIS : société, représentant, site, raccordement existant et pièces obligatoires, avec CARD conditionnelle.
-- Révisions de collecte conservant les données soumises, le mandat et les pièces justificatives associés.
-- Workflow de contrôle des pièces (`En attente`, `Facultatif`, `Manquant`, `À contrôler`, `Valide`, `Invalide`) avec dépôt interne, aperçu, téléchargement, validation et refus.
-- Synchronisation transactionnelle du bénéficiaire avec les Tiers et Contacts Dolibarr à partir du SIRET.
-- Sélection structurée des onduleurs et modules depuis le catalogue PowerPlantPV, avec quantités, instantanés de puissance et agrégats serveur.
-- Affichage des fichiers collectés et générés dans le répertoire documentaire et l’onglet natif `Fichiers joints`.
-- Téléversement des documents reçus et signés depuis les conventions, avec aperçu et remontée automatique dans l’onglet `Fichiers joints` et le bloc documentaire de la synthèse.
-- Autocomplétion des adresses françaises du bénéficiaire et du site de production avec le service de géocodage IGN Géoplateforme alimenté par la Base Adresse Nationale ; le navigateur transmet uniquement le texte recherché à `data.geopf.fr` et la saisie manuelle reste disponible en cas d’indisponibilité du service.
-- Bloc natif de fichiers joints directement sur la synthèse du raccordement, avec actions documentaires soumises aux droits Dolibarr.
-- Affichage natif des tiers, projets, centrales photovoltaïques et responsables liés via le `getNomUrl()` de leur objet.
-- Lorsqu’une centrale PV est liée, reprise automatique de ses données disponibles dans le raccordement et la collecte, y compris les puissances installée et de raccordement ; sans centrale liée, les données proviennent du site local. Les corrections saisies lors du mandat sont répercutées dans le raccordement et dans l’objet Centrale PV natif.
-- Pages indépendantes `Contacts/Adresses`, `Fichiers joints` et `Événements/Agenda`, basées directement sur les actions, gabarits et listes natifs Dolibarr.
-- Événements Agenda natifs configurables pour les créations, modifications et suppressions : chaque action utilisateur renseigne son motif métier dans le contexte du trigger CRUD, tandis que le hook `getElementProperties` résout le raccordement externe sans création manuelle d’`ActionComm`.
-- Badges d’avancement harmonisés avec `dolGetStatus()`, clôture automatique du raccordement et réouverture sur la première étape obligatoire redevenue incomplète.
-- Consuel obligatoire fondé sur la date, la référence et une pièce documentaire native, avec verrouillage serveur de la demande de mise en service tant que le dossier n’est pas conforme.
-- Sélection des modèles de courriels depuis les modèles natifs Dolibarr par type d’objet.
-- Sélection native du modèle PDF du mandat ENEDIS dans les modèles de documents Dolibarr.
-- Onglets internes : Collecte client, Demande ENEDIS, Convention / contrat, Mise en service et Relances ; l’onglet CARD-i apparaît uniquement si la puissance de raccordement demandée ou la puissance souscrite en soutirage est strictement supérieure à 36 kVA.
-- Tables V1 : raccordement, liens publics, signatures, pièces, équipements, conventions, relances.
-- Modèle de numérotation minimal et modèle PDF mandat ENEDIS.
+- Vérifier la nature du générateur et du stockage avant de choisir SC 144C2-2, SC 144A-5 ou SC 144C-5. Les configurations mixtes ou sans identification suffisante exigent une sélection manuelle. Ne pas confondre les valeurs STC ou nominales avec les maxima à justifier.
+- En autoconsommation, renseigner **cas 1** ou **cas 2** selon la protection effectivement posée. Aucun cas n’est déduit automatiquement. Pour une situation exceptionnelle uniquement, laisser ce choix vide, ouvrir **Traiter une exception**, sélectionner le cas 3 ou 4 et motiver la décision. Le motif reste interne. Une exception ne devient jamais une préférence. En dehors de l’autoconsommation, les cases correspondantes restent vides.
+- Le schéma de principe situe D1 pour les cas 1 et 2 et reprend l’inventaire. Joindre le schéma unifilaire de chantier depuis les PDF du projet. Les circuits de secours, les sections, la mise à la terre et le détail des protections restent à vérifier sur ce schéma. Les autres situations donnent une fiche de contrôle à la place du schéma de principe. Les compléments éventuels, notamment SC 144 E, se préparent séparément.
+- Les catégories photovoltaïques et attributs techniques PowerPlantPV orientent le classement des modules, onduleurs, micro-onduleurs, batteries et coffrets. Vérifier les suggestions issues des libellés, notamment pour le secours et les protections. Les familles corrigées restent propres au dossier. Le catalogue des produits n’est jamais modifié.
+- Dans la liste des PDF du projet, des produits et des attestations d’entreprise proposées, sélectionner les pièces pertinentes. Les attestations exigent les droits de lecture et d’export du module dédié, une version courante valide et l’accès au fichier de la même entité. Vérifier le périmètre du certificat RGE ou installateur. Le module ne juge pas son adéquation au chantier.
+- **Enregistrer** conserve les réponses et choix pour ce projet, cette centrale et ce modèle. L’option de mémorisation met à jour les préférences des seuls PDF produits visibles. Un nouveau projet de cette entité reprend les pièces du même produit dont le nom et le contenu concordent. Un PDF modifié perd sa présélection. Une sélection enregistrée devenue inaccessible suspend la sauvegarde pour éviter une perte silencieuse. Les brouillons concurrents sont contrôlés par révision.
+- **Télécharger** utilise les valeurs affichées, vérifie les pièces courantes et dédoublonne les contenus. Les pièces sélectionnées sont limitées à 48 Mio. Le ZIP temporaire est supprimé après génération. Le téléchargement ne sauvegarde aucun choix. Les PDF sont des documents de préparation, sans valeur de visa. La vérification de complétude technique reste à faire.
+- La reprise facultative d’un fichier JSON requiert les droits de modification et d’import. Le navigateur lit un fichier local de 8 Mio au plus. Sélectionner une entrée compatible et relire les champs proposés. L’historique complet reste sur le poste. Seuls les champs de travail transmis lors d’une action volontaire sont traités. Aucun import de masse, reprise de signature ou sélection de cas depuis l’historique.
 
-## Workflow
+## Architecture et contrôle
 
-1. Créer un raccordement depuis la liste ou le menu.
-2. Générer le lien public de collecte client depuis l'onglet Collecte.
-3. Le client complète les informations, téléverse les pièces, accepte les quatre pouvoirs du mandat et le signe.
-4. L'équipe contrôle les pièces et le mandat, puis prépare la demande ENEDIS.
-5. Le suivi se poursuit dans les onglets Convention / contrat, Mise en service et Relances, ainsi que dans CARD-i lorsque le seuil de puissance applicable est dépassé.
+L’onglet étend la fiche projet. Il ne crée ni objet numéroté ni menu haut. Les quatre tables `pvproc_project_form`, `pvproc_form_product`, `pvproc_form_file` et `pvproc_preference` sont des données de travail internes. Les réponses figent la saisie du brouillon pour relecture. Les liaisons produits sont normalisées. Les pièces restent à leur emplacement natif. La désactivation ne purge aucune donnée. Les projets et centrales sont limités à l’entité active, y compris si un projet est partagé. Les produits partagés sont lus dans le répertoire de leur propriétaire sous contrôle d’accès natif. La version ne crée aucun événement, notification, tâche planifiée, API ou lien public.
 
-## Limites connues
+Cible PHP 8.0 ou ultérieur selon le core, MySQL ou MariaDB, Dolibarr 20 à 25. Lecture des symboles projet, formulaires, accès aux documents et PDF le 23 décembre 2026 sur les tags 20.0.0, 21.0.0, 22.0.0, 23.0.0, 24.0.0 et le développement 25.0.0-alpha `508a0c82c060`. Sources de référence PowerPlantPV `5d7d5aa162e9` et Attestations légales 1.1.1 `de406a843ac5`. Ces références documentent les versions examinées. La disponibilité des API et du schéma doit être vérifiée sur l’instance cible.
 
-- Pas de dépôt automatique sur le portail ENEDIS.
-- Pas de synchronisation ENEDIS.
-- La sélection structurée des équipements est conditionnelle à l’activation de PowerPlantPV et à la disponibilité de ses API publiques compatibles ; les valeurs historiques restent lisibles sinon.
-- Le formulaire public CARDi est prévu mais désactivé en V1.
-- Les relances automatiques par cron ne sont pas encore activées ; la classe `Relance` expose `findDueRelances()` pour le lot suivant.
-- Les modèles de courriels doivent être créés dans l’administration native Dolibarr avec les types `procedurespv_collecte`, `procedurespv_relance_collecte` ou `procedurespv_relance_mandat`.
+Tests autonomes avec PHP, mbstring et pdo_sqlite via `php test/consuel.php`. L’adaptateur SQL en mémoire ne vérifie ni les verrous MySQL ni les droits réels. Contrôle JavaScript via `node --check js/consuel.js`. Analyse avec `phpstan analyse -c test/phpstan.neon` et dépôts voisins dolibarr, powerplantpv et lmdbattestationslegales. Exclure les fichiers cachés et le dossier test des archives installables.
 
-## Recette
+Avant mise en service, tester dans le navigateur intégré sur develop avec deux entités, des droits distincts, un projet privé, un produit partagé et un certificat expiré. Vérifier la réactivation, les accès directs, le refus sans jeton, les deux cas courants, les exceptions motivées, l’absence de reprise interentités, les formulaires longs et la concordance du ZIP avec les PDF choisis. L’installation, le parcours métier réel et la validation Dolistore restent à recetter.
 
-La recette fonctionnelle V1 est disponible dans `test/recipe-v1.md`.
+Licence GPL-3.0-or-later.

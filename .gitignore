@@ -1,4 +1,7 @@
 .DS_Store
-.DS_Store
-.DS_Store
-.DS_Store
+.qa-*/
+*.zip
+*.pdf
+*.html
+dossiers_consuel*.json
+materiel_consuel*.json

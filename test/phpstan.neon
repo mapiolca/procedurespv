@@ -1,0 +1,40 @@
+parameters:
+	level: 5
+	phpVersion: 80000
+	tmpDir: ../.qa-stan
+	bootstrapFiles:
+		- phpstan-bootstrap.php
+	paths:
+		- ../class
+		- ../core
+		- ../project
+		- ../admin
+		- ../lib
+	scanDirectories:
+		- ../../dolibarr/htdocs/core/class
+		- ../../dolibarr/htdocs/core/db
+		- ../../dolibarr/htdocs/user/class
+		- ../../dolibarr/htdocs/societe/class
+		- ../../dolibarr/htdocs/projet/class
+		- ../../dolibarr/htdocs/product/class
+		- ../../dolibarr/htdocs/includes/tecnickcom
+		- ../../dolibarr/htdocs/includes/tcpdi
+		- ../../lmdbattestationslegales/class
+		- ../../powerplantpv/class
+	scanFiles:
+		- ../../dolibarr/htdocs/main.inc.php
+		- ../../dolibarr/htdocs/core/modules/DolibarrModules.class.php
+		- ../../dolibarr/htdocs/core/lib/functions.lib.php
+		- ../../dolibarr/htdocs/core/lib/functions2.lib.php
+		- ../../dolibarr/htdocs/core/lib/date.lib.php
+		- ../../dolibarr/htdocs/core/lib/files.lib.php
+		- ../../dolibarr/htdocs/core/lib/security.lib.php
+		- ../../dolibarr/htdocs/core/lib/admin.lib.php
+		- ../../dolibarr/htdocs/core/lib/pdf.lib.php
+		- ../../dolibarr/htdocs/core/lib/project.lib.php
+		- ../../dolibarr/htdocs/core/lib/ajax.lib.php
+		- ../../dolibarr/htdocs/core/lib/company.lib.php
+	dynamicConstantNames:
+		- DOL_VERSION
+	parallel:
+		maximumNumberOfProcesses: 2
