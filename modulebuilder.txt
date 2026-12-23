@@ -1,4 +1,4 @@
 module=procedurespv
-object=raccordement
+object=consuel
 generated_from=modulebuilder-compatible
 

@@ -75,7 +75,7 @@ final class pdf_pvconsuel
 		$case = $a['exception_case'] ?? $a['cas_raccordement'] ?? '';
 		$pdf->Cell(180, 9, $langs->transnoentities('PVDiagram').'   /   '.($case ? $langs->transnoentities('PVO'.$case) : PvConsuelForm::MODELS[$model]), 0, 1);
 		$pdf->SetFont('dejavusans', '', 9);
-		$pdf->MultiCell(180, 5, $project->ref.'   /   '.$src->plantRef.'   /   '.$a['client']."\n".$a['adresse'].'  '.$a['code_postal'].'  '.$a['commune']."\nPRM / PDL ".($src->prm ?: '—').'     •     '.$src->request, 0, 'L');
+		$pdf->MultiCell(180, 5, implode('   /   ', array_filter(array($project->ref, $src->plantRef, $a['client'])))."\n".$a['adresse'].'  '.$a['code_postal'].'  '.$a['commune']."\nPRM / PDL ".($src->prm ?: '—').($src->request ? '     •     '.$src->request : ''), 0, 'L');
 		$pdf->SetTextColor(144, 55, 25);
 		$pdf->MultiCell(180, 5, $langs->transnoentities('PVPrinciple'), 0, 'L');
 		$top = $pdf->GetY() + 6;
@@ -113,13 +113,26 @@ final class pdf_pvconsuel
 			}
 			$pdf->SetXY(15, $top+68);
 		}
-		$pdf->MultiCell(180, 5, $langs->transnoentities('PVDetail'.($case ?: 'other')), 0, 'L');
+		$pdf->MultiCell(180, 5, $langs->transnoentities('PVDetail'.($case ?: (($a['raccordement'] ?? '') === 'point_livraison' ? 'other' : 'pending'))), 0, 'L');
 		$pdf->Ln(3);
 		$pdf->SetFont('dejavusans', 'B', 11);
 		$pdf->MultiCell(180, 7, $langs->transnoentities('PVInventory'), 0, 'L');
 		$pdf->SetFont('dejavusans', '', 9);
+		if (!$src->products) {
+			$pdf->MultiCell(180, 6, $langs->transnoentities('PVInventoryEmpty'), 0, 'L');
+		}
+		if ($src->inventorySource) {
+			$pdf->MultiCell(180, 6, $langs->transnoentities('PVSource').' • '.$src->inventorySource, 0, 'L');
+		}
 		foreach ($src->products as $id => $line) {
-			$pdf->MultiCell(180, 6, $langs->transnoentities('PVF'.$families[$id]).'   /   '.$line['qty'].' × '.$line['name'], 'B', 'L');
+			$details = array();
+			foreach (array('pmax'=>'Wp', 'phase_count'=>'ph', 'nominal_energy'=>'kWh') as $field=>$unit) {
+				if (!empty($line['data']->$field)) {
+					$details[] = ((float) $line['data']->$field).' '.$unit;
+				}
+			}
+			$pdf->MultiCell(180, 6, $langs->transnoentities('PVF'.$families[$id]).'   /   '.$line['qty'].' × '.$line['name']
+				.($details ? '   •   '.implode('   •   ', $details) : ''), 'B', 'L');
 		}
 		$pdf->Ln(5);
 		$pdf->MultiCell(180, 5, $langs->transnoentities('PVReview'), 0, 'L');
@@ -131,15 +144,11 @@ final class pdf_pvconsuel
 	 * @param array<int,string> $families
 	 * @param list<string> $selected
 	 */
-	public function archive(Project $project, PvConsuelSources $src, string $code, array $answers, array $families, array $selected, Translate $langs): string
+	public function archive(Project $project, PvConsuelSources $src, string $code, array $answers, array $families, array $selected, Translate $langs, array $files = array()): string
 	{
 		$answers = PvConsuelForm::validate($code, $answers);
-		foreach (array('client','adresse','commune','code_postal','raccordement') as $key) {
-			if (empty($answers[$key])) {
-				throw new RuntimeException('PVRequired');
-			}
-		}
-		if (($answers['raccordement'] === 'autoconso' && empty($answers['cas_raccordement']) && empty($answers['exception_case'])) || array_diff($selected, array_keys($src->files))) {
+		PvConsuelForm::checkComplete($answers);
+		if (array_diff($selected, array_keys($src->files))) {
 			throw new RuntimeException('PVRequired');
 		}
 		if (!empty($answers['cas_raccordement']) && !in_array($answers['cas_raccordement'], array('cas1', 'cas2'), true)) {
@@ -153,8 +162,8 @@ final class pdf_pvconsuel
 		$open = false;
 		try {
 			$open = $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true;
-			if (!$open || !$zip->addFromString('01-'.str_replace(' ', '', PvConsuelForm::MODELS[$code]).'.pdf', $this->technical($code, $answers, $langs))
-				|| !$zip->addFromString((empty($answers['cas_raccordement']) ? '02-Controle.pdf' : '02-Schema.pdf'), $this->diagram($project, $src, $code, $answers, $families, $langs))) {
+			if (!$open || !$zip->addFromString('01-'.str_replace(' ', '', PvConsuelForm::MODELS[$code]).'.pdf', $files['technical'] ?? $this->technical($code, $answers, $langs))
+				|| !$zip->addFromString((empty($answers['cas_raccordement']) ? '02-Controle.pdf' : '02-Schema.pdf'), $files['diagram'] ?? $this->diagram($project, $src, $code, $answers, $families, $langs))) {
 				throw new RuntimeException('PVZipError');
 			}
 			$total = 0;

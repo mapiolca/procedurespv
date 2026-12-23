@@ -26,6 +26,7 @@ require_once __DIR__.'/../class/pvconsuelform.class.php';
 require_once __DIR__.'/../class/pvconsuelsources.class.php';
 require_once __DIR__.'/../class/pvconsueldraft.class.php';
 
+require_once __DIR__.'/../lib/consuel.lib.php';
 $id = GETPOSTINT('id');
 $plant = max(0, GETPOSTINT('plant'));
 $action = GETPOST('action','aZ09');
@@ -55,15 +56,18 @@ foreach (PvConsuelForm::FAMILIES as $family) {
 try {
 	$source = new PvConsuelSources($db, $object, $user);
 	$plants = $source->plants($object, $user);
-	if (!$plant && count($plants) === 1 && !$posted) {
+	if (!$plant && count($plants) === 1 && !$posted && !GETPOSTISSET('plant')) {
 		$plant = (int) array_key_first($plants);
 	}
 	if ($plant) {
 		$source->loadPlant($object, $user, $plant);
-	} elseif ($plants && $posted) {
+	} elseif ($plants && $posted && !GETPOSTISSET('plant')) {
 		accessforbidden();
 	} else {
 		$source->warnings[] = $plants ? 'PVChoosePlant' : 'PVAddress';
+	}
+	if ($plant || !$plants) {
+		$source->loadCommercial($object, $user, $plant, count($plants) > 1);
 	}
 	$model = $model ?: $source->model;
 	$availability = PvConsuelForm::availability();
@@ -71,12 +75,26 @@ try {
 	foreach ($plants as $pid=>$item) {
 		$plantOptions[$pid] = $item->ref.' - '.$item->label;
 	}
-	if ($model && ($plant || !$plants)) {
+	if ($model && ($plant || !$plants || GETPOSTISSET('plant'))) {
 		$def = PvConsuelForm::definition($model);
 		$draft = new PvConsuelDraft($db, $object, $plant, $model);
 		$saved = $draft->load();
+		$dossier = new Consuel($db);
+		if ($saved['id']) {
+			if ($dossier->fetch($saved['id']) <= 0) {
+				throw new RuntimeException('PVDatabase');
+			}
+			if (!Consuel::editable($dossier->status)) {
+				$write = $import = false;
+				if ($posted) {
+					accessforbidden();
+				}
+			}
+		} elseif ($plants && !$plant) {
+			throw new RuntimeException('PVChoosePlant');
+		}
 		$values = $saved['revision'] ? $saved['values'] : $source->values;
-		$choices = $saved['revision'] ? $saved['files'] : $draft->preferences(array_keys($source->products));
+		$choices = $saved['revision'] ? $saved['files'] : PvConsuelSources::recommendedFiles($source->files, $draft->preferences(array_keys($source->products)));
 		$fileOptions = array();
 		foreach ($source->files as $key=>$f) {
 			$fileOptions[$key] = ($f['product'] > 0 ? $source->products[$f['product']]['name'] : $langs->trans($f['product'] < 0 ? 'PVProjectFiles' : 'PVLegal')).' / '.$f['name'];
@@ -91,7 +109,7 @@ try {
 			$roles[$pid] = $saved['roles'][$pid] ?? $line['family'];
 		}
 		$ready = true;
-		$canDownload = $export && $availability['PVZip'] && $availability['PVEngine'] && $availability[$model];
+		$canDownload = (!$saved['id'] || Consuel::editable($dossier->status)) && $export && $availability['PVZip'] && $availability['PVEngine'] && $availability[$model];
 		if ($posted) {
 			if (GETPOSTINT('entitycheck', 2) !== (int) $conf->entity || GETPOSTINT('revision', 2) !== $saved['revision'] || !GETPOSTISSET('complete')) {
 				$ready = false;
@@ -128,7 +146,16 @@ try {
 				if ($protected) {
 					throw new RuntimeException('PVProtected');
 				}
-				$draft->save($object, $plant, $model, $user, $saved['revision'], $values, $source->files, $selected, GETPOST('reuse','aZ09',2) === 'remember', $roles);
+				require_once __DIR__.'/../class/pvconsuelpdf.class.php';
+				$documents = array();
+				try {
+					$documents = PvConsuelPdf::generate($object, $source, $model, $values, $roles, $langs);
+				} catch (LengthException $e) {
+					setEventMessages($langs->trans('PVTooLong', $langs->trans('PVQ'.$e->getMessage())), null, 'warnings');
+				} catch (Throwable $e) {
+					setEventMessages($langs->trans('PVGenerationError'), null, 'warnings');
+				}
+				$draft->save($object, $plant, $model, $user, $saved['revision'], $values, $source->files, $selected, GETPOST('reuse','aZ09',2) === 'remember', $roles, $source, $documents);
 				setEventMessages($langs->trans('RecordSaved'), null, 'mesgs');
 				header('Location: '.$url.'?id='.$id.'&plant='.$plant.'&model='.$model);
 				exit;
@@ -154,12 +181,16 @@ try {
 	if ($message === 'PVAccess') {
 		accessforbidden();
 	}
-	setEventMessages($langs->trans(in_array($message, array('PVInvalid','PVExceptionError','PVProtected','PVZipError','PVDatabase','PVConflict','PVRequired','PVSize','PVPlantsError','PVTemplateError','PVDirectory'), true) ? $message : 'PVFailure'), null, 'errors');
+	setEventMessages($langs->trans(in_array($message, array('PVLocked','PVChoosePlant','PVInvalid','PVExceptionError','PVProtected','PVZipError','PVDatabase','PVConflict','PVRequired','PVSize','PVPlantsError','PVTemplateError','PVDirectory'), true) ? $message : 'PVFailure'), null, 'errors');
 }
 llxHeader('', $langs->trans('PVConsuel'), '', '', 0, 0, array('/procedurespv/js/consuel.js'));
 $head = project_prepare_head($object);
 print dol_get_fiche_head($head, 'pvconsuel', $langs->trans('Project'), -1, 'project');
 dol_banner_tab($object, 'ref', '', 0, 'ref', 'ref');
+$rows = pvConsuelRows($id);
+if ($rows) {
+	print load_fiche_titre($langs->trans('PVDossiers')).pvConsuelTable($rows);
+}
 if (isset($plantOptions, $source)) {
 	print '<form method="get" action="'.$url.'"><input type="hidden" name="id" value="'.$id.'">';
 	if ($plantOptions) {
@@ -168,6 +199,10 @@ if (isset($plantOptions, $source)) {
 	print $langs->trans('PVModel').' '.Form::selectarray('model', array(''=>'') + PvConsuelForm::MODELS, $model);
 	print ' <button class="button">'.$langs->trans('PVOpen').'</button></form>';
 	print '<p>'.$langs->trans('PVModels').'</p>';
+	if ($source->model || !empty($source->values['cas_raccordement'])) {
+		print '<p><strong>'.$langs->trans('PVSuggestion').'</strong> '.(PvConsuelForm::MODELS[$source->model] ?? '')
+			.(!empty($source->values['cas_raccordement']) ? ' '.$langs->trans('PVDetail'.$source->values['cas_raccordement']) : '').'</p>';
+	}
 	foreach (array_unique($source->warnings) as $warning) {
 		print '<div class="warning">'.$langs->trans($warning).'</div>';
 	}

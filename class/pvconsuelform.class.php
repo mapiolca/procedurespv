@@ -8,6 +8,19 @@ final class PvConsuelForm
 	public const FAMILIES = array('panel','micro','inverter','battery','ac','dc','protection','backup','gateway','optimizer','other');
 	public const MODELS = array('c22'=>'SC 144C2-2', 'a5'=>'SC 144A-5', 'c5'=>'SC 144C-5');
 
+	/** @param array<string,string> $answers */
+	public static function checkComplete(array $answers): void
+	{
+		foreach (array('client','adresse','commune','code_postal','raccordement') as $key) {
+			if (empty($answers[$key])) {
+				throw new RuntimeException('PVRequired');
+			}
+		}
+		if ($answers['raccordement'] === 'autoconso' && empty($answers['cas_raccordement']) && empty($answers['exception_case'])) {
+			throw new RuntimeException('PVRequired');
+		}
+	}
+
 	/** @return array{sha256:string,pages:int,fields:array<string,list<string>>,placements:array} */
 	public static function definition(string $model): array
 	{

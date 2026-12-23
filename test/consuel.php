@@ -3,6 +3,10 @@
 if (PHP_SAPI !== 'cli') {
 	exit;
 }
+abstract class CommonObject
+{
+	public $db, $id, $ref, $status;
+}
 require_once __DIR__.'/../class/pvconsuelform.class.php';
 require_once __DIR__.'/../class/pvconsueldraft.class.php';
 
@@ -76,7 +80,7 @@ final class User
 	public bool $write = true;
 	public function hasRight(...$keys): bool
 	{
-		return $this->write && $keys === array('procedurespv','consuel','write');
+		return $keys[0] === 'projet' || $keys === array('procedurespv','consuel','read') || ($this->write && $keys === array('procedurespv','consuel','write'));
 	}
 }
 final class Project
@@ -85,7 +89,7 @@ final class Project
 	public int $entity = 1;
 	public function restrictedProjectArea(User $actor, string $mode): int
 	{
-		return $mode === 'write' ? 1 : 0;
+		return in_array($mode, array('read', 'write'), true) ? 1 : 0;
 	}
 }
 final class MemoryDB
@@ -95,6 +99,7 @@ final class MemoryDB
 	public function __construct()
 	{
 		$this->pdo = new PDO('sqlite::memory:');
+		$this->pdo->exec('CREATE TABLE erp_element_element (rowid INTEGER PRIMARY KEY, fk_source INTEGER, sourcetype TEXT, fk_target INTEGER, targettype TEXT)');
 		foreach (glob(__DIR__.'/../sql/*.sql') as $path) {
 			$sql = str_replace(array('llx_', 'AUTO_INCREMENT ', ' ENGINE=InnoDB',' DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP'),
 				array('erp_', '', '', ' DEFAULT CURRENT_TIMESTAMP'), file_get_contents($path));
@@ -104,6 +109,7 @@ final class MemoryDB
 		}
 	}
 	public function sanitize($s) { return $s; }
+	public function jdate($s) { return strtotime($s); }
 	public function escape($s) { return substr($this->pdo->quote($s), 1, -1); }
 	public function query($sql)
 	{
@@ -149,4 +155,63 @@ rejects(fn()=>new PvConsuelDraft($db, $p, 0, 'c22'), 'PVInvalid');
 $p->entity = 2;
 $other = new PvConsuelDraft($db, $p, 0, 'c22');
 verify($other->preferences(array(3)) === array() && !$other->load()['revision'], 'entity isolation');
+require_once __DIR__.'/../class/pvconsuelsources.class.php';
+foreach (array(
+	array(array('D1 en coffret externe'), 'cas1'),
+	array(array('D1 en amont du tableau'), 'cas1'),
+	array(array('Protection D1 intégrée au tableau de consommation'), 'cas2'),
+	array(array('D1 dans le tableau'), 'cas2'),
+	array(array('sans D1 en coffret externe'), ''),
+	array(array('D1 en coffret externe ou dans le tableau'), ''),
+	array(array('D1 hors tableau','D1 dans le tableau'), ''),
+	array(array('D1 40 A', 'coffret externe'), ''),
+	array(array('D10 en coffret externe'), ''),
+) as [$hints,$case]) {
+	verify(PvConsuelSources::recommendCase($hints) === $case, 'D1 recommendation');
+}
+$inventory = array(
+	'file'=>array('product'=>-1,'name'=>'schéma unifilaire.pdf'),
+	'plan'=>array('product'=>-1,'name'=>'budget.pdf'),
+	'legal'=>array('product'=>0,'name'=>'RGE QualiPV.pdf'),
+	'product'=>array('product'=>8,'name'=>'fiche technique.pdf'),
+	'user'=>array('product'=>8,'name'=>'manual.pdf'),
+);
+verify(PvConsuelSources::recommendedFiles($inventory, array('user','stale')) === array('user','file','legal','product'), 'file recommendations');
+verify(PvConsuelSources::family('', 'Micro-onduleur PV test', null) === 'micro', 'product fallback');
+$conf->entity = $p->entity = $p->id = 1;
+$item = new Consuel($db);
+verify($item->fetch(1) === 1 && $item->ref === 'CSL-000001' && $item->status === Consuel::DRAFT, 'numbered draft');
+verify($db->pdo->query("SELECT COUNT(*) FROM erp_element_element WHERE sourcetype='project' AND targettype='procedurespv_consuel'")->fetchColumn() === 1, 'unique project link');
+rejects(fn()=>$item->transition($p,$u,2,Consuel::VISA), 'PVInvalid');
+rejects(fn()=>$item->transition($p,$u,2,Consuel::READY), 'PVRequired');
+$answers = array_replace($answers, array('adresse'=>'Site', 'commune'=>'Test', 'code_postal'=>'33000'));
+$draft->save($p, 0, 'c22', $u, 2, $answers, array(), array(), false, array());
+rejects(fn()=>$item->transition($p,$u,2,Consuel::READY), 'PVConflict');
+verify($item->fetch(0,'CSL-000001') === 1 && $item->revision === 3, 'fetch by reference');
+$u->write = false;
+rejects(fn()=>$item->transition($p,$u,3,Consuel::READY), 'PVInvalid');
+$u->write = true;
+$db->fail = true;
+rejects(fn()=>$item->transition($p,$u,3,Consuel::READY), 'PVDatabase');
+$db->fail = false;
+verify($item->fetch(1) === 1 && $item->status === 0 && $item->revision === 3, 'rollback transition');
+foreach (array(1,2,3,2,4,0,1,2,5) as $status) {
+	$item->transition($p, $u, $item->revision, $status, "L'essai");
+	verify($item->status === $status && $draft->load()['revision'] === $item->revision, 'workflow');
+	if (!Consuel::editable($status)) {
+		rejects(fn()=>$save($item->revision, array(), false), 'PVLocked');
+	}
+}
+verify(!$item->nextStatuses() && $db->pdo->query('SELECT COUNT(*) FROM erp_pvproc_consuel_event')->fetchColumn() === 10, 'visa terminal and history');
+$p->id = 2;
+$id = $next->save($p, 0, 'c22', $u, 0, $answers, array(), array(), false, array());
+$item->fetch($id);
+$item->transition($p, $u, 1, Consuel::ABANDONED);
+verify(!$item->nextStatuses(), 'abandon terminal');
+$db->pdo->exec("INSERT INTO erp_pvproc_project_form (entity,fk_project,fk_plant,form_code,answers,fk_user_modif) VALUES (1,3,8,'a5','{}',8)");
+$item->migrateDrafts(1);
+$item->migrateDrafts(1);
+verify($item->fetch(3) === 1 && $item->fk_plant === 8 && $db->pdo->query("SELECT COUNT(*) FROM erp_element_element WHERE fk_target=3")->fetchColumn() === 2, 'idempotent draft migration and plant link');
+$conf->entity = 2;
+verify($item->fetch(1) === 0, 'foreign entity hidden');
 echo $count." checks passed\n";

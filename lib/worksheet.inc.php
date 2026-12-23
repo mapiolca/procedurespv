@@ -29,10 +29,27 @@ if (!defined('DOL_DOCUMENT_ROOT') || empty($ready)) {
 /** @var bool $export */
 /** @var bool $import */
 /** @var PvConsuelSources $source */
+$locked = $saved['id'] && !Consuel::editable($dossier->status);
+if ($saved['id']) {
+	print '<p>'.$dossier->getNomUrl(1).' '.$dossier->getLibStatut(5).' '.($locked ? $langs->trans('PVLocked') : '').'</p>';
+}
+if ($source->commercial) {
+	print '<p>'.$langs->trans('PVCommercial').' ';
+	foreach ($source->commercial as $doc) {
+		print ' <a href="'.$doc['url'].'">'.dol_escape_htmltag($doc['ref']).'</a> ';
+	}
+	print '</p>';
+}
+if ($source->inventorySource) {
+	print '<p>'.$langs->trans('PVSource').' '.dol_escape_htmltag($source->inventorySource).'</p>';
+}
 print '<form id="pvworksheet" data-model="'.$model.'" method="post" action="'.$url.'">';
 print '<input type="hidden" name="token" value="'.newToken().'">';
 foreach (array('id'=>$id,'plant'=>$plant,'model'=>$model,'revision'=>$saved['revision'],'entitycheck'=>$conf->entity) as $key=>$v) {
 	print '<input type="hidden" name="'.$key.'" value="'.dol_escape_htmltag((string) $v).'">';
+}
+if ($locked) {
+	print '<fieldset disabled>';
 }
 print '<p>'.dol_escape_htmltag($object->ref.' • '.$source->plantRef.' • PRM / PDL '.$source->prm.' • '.$source->request).' — '.$langs->trans('PVRevision', $saved['revision']).'</p>';
 if ($source->products) {
@@ -106,7 +123,7 @@ if ($write && !$protected) {
 }
 if ($canDownload) {
 	print '<button class="button" type="submit" name="action" value="download">'.$langs->trans('PVDownload').'</button>';
-} elseif ($export) {
+} elseif ($export && !$locked) {
 	print '<p class="warning">'.$langs->trans('PVSetupNeeded').'</p>';
 }
-print '</div></form>';
+print '</div>'.($locked ? '</fieldset>' : '').'</form>';

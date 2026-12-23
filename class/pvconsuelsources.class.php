@@ -3,9 +3,6 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-require_once DOL_DOCUMENT_ROOT.'/product/class/product.class.php';
-require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
-
 /** Resolve only the plant explicitly linked to this project and visible to this user. */
 final class PvConsuelSources
 {
@@ -23,11 +20,15 @@ final class PvConsuelSources
 	public string $request = '';
 	public string $model = '';
 	public string $plantRef = '';
+	public string $inventorySource = '';
+	public array $commercial = array();
 
 	/** @param DoliDB $db */
 	public function __construct($db, Project $project, User $user)
 	{
 		global $conf, $mysoc;
+		require_once DOL_DOCUMENT_ROOT.'/product/class/product.class.php';
+		require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
 		$this->db = $db;
 		$this->values = array('entreprise'=>(string) $mysoc->name, 'installateur'=>'',
 			'telephone_technique'=>(string) $user->office_phone);
@@ -50,6 +51,11 @@ final class PvConsuelSources
 	/** @return array<int,PowerPlant> */
 	public function plants(Project $project, User $user): array
 	{
+		return self::visiblePlants($this->db, $project, $user);
+	}
+
+	public static function visiblePlants($db, Project $project, User $user): array
+	{
 		if (!$user->hasRight('powerplantpv','powerplant','read') || !isModEnabled('powerplantpv')
 			|| !is_readable(dol_buildpath('/powerplantpv/class/powerplantpvprojectlink.class.php', 0))) {
 			return array();
@@ -58,7 +64,7 @@ final class PvConsuelSources
 		if (!class_exists('PowerPlantPVProjectLink') || !method_exists('PowerPlantPVProjectLink', 'linked')) {
 			return array();
 		}
-		$link = new PowerPlantPVProjectLink($this->db);
+		$link = new PowerPlantPVProjectLink($db);
 		$options = $link->linked($project, $user);
 		if ($link->error !== '') {
 			throw new RuntimeException('PVPlantsError');
@@ -72,13 +78,25 @@ final class PvConsuelSources
 		return $visible;
 	}
 
+	/** PowerPlantPV 1.12.3 omits the entity field from single-company SELECTs. */
+	public static function includePlantOwner(PowerPlant $plant): void
+	{
+		if (!isset($plant->fields['entity']) && !isModEnabled('multicompany')) {
+			$definition = get_class_vars(PowerPlant::class)['fields']['entity'] ?? null;
+			if ($definition) {
+				$plant->fields['entity'] = $definition;
+			}
+		}
+	}
+
 	public function loadPlant(Project $project, User $user, int $id): void
 	{
 		$linked = $this->plants($project, $user);
 		if (!isset($linked[$id])) {
 			throw new RuntimeException('PVAccess');
 		}
-		$plant = new PowerPlant($this->db);
+		$plant = clone $linked[$id];
+		self::includePlantOwner($plant);
 		if ($plant->fetch($id) <= 0 || (int) $plant->entity !== (int) $project->entity
 			|| ($plant->fk_soc && (int) $plant->fk_soc !== (int) $project->socid)) {
 			throw new RuntimeException('PVAccess');
@@ -108,13 +126,17 @@ final class PvConsuelSources
 			.' panel.pmax, panel.isc, panel.voc, bat.nominal_energy, bat.nominal_voltage'
 			.' FROM '.$prefix.'powerplantpv_powerplantcomp c'
 			.' INNER JOIN '.$prefix.'product p ON p.rowid = c.fk_product AND p.entity IN ('.$db->sanitize(getEntity('product')).') AND p.fk_product_type = 0'
-			.' LEFT JOIN '.$prefix.'product_extrafields pe ON pe.fk_object = p.rowid'
-			.' LEFT JOIN '.$prefix.'c_powerplantpv_categorypv cat ON cat.rowid = pe.categorie_photovoltaique AND cat.active = 1';
-		foreach (array('inverter'=>'inv','pvpanel'=>'panel','battery'=>'bat') as $table => $alias) {
-			$sql .= ' LEFT JOIN '.$prefix.'powerplantpv_product_'.$table.' '.$alias.' ON '.$alias.'.fk_product = p.rowid AND '.$alias.'.entity = p.entity';
-		}
+			.$this->productJoins();
 		$sql .= ' WHERE c.entity = '.((int) $project->entity).' AND c.fk_powerplant = '.$id
+			// PowerPlantPV retains replaced components (6) for the plant history.
+			.' AND (c.fk_status IS NULL OR c.fk_status <> 6)'
 			.' GROUP BY c.fk_product, cat.code, cat.label, inv.is_microinverter, inv.phase_count, panel.pmax, panel.isc, panel.voc, bat.nominal_energy, bat.nominal_voltage ORDER BY c.fk_product';
+		$this->readProducts($sql, $user);
+	}
+
+	private function readProducts(string $sql, User $user, array $quantities = array()): void
+	{
+		$db = $this->db;
 		$res = $db->query($sql);
 		if (!$res) {
 			throw new RuntimeException('PVPlantsError');
@@ -127,11 +149,156 @@ final class PvConsuelSources
 			}
 			$name = trim($product->ref.' '.$product->label);
 			$family = self::family((string) $row->code, (string) $row->category.' '.$name, $row->is_microinverter);
-			$this->products[$pid] = array('family'=>$family, 'name'=>$name, 'qty'=>(string) (float) $row->qty, 'data'=>$row);
+			$this->products[$pid] = array('family'=>$family, 'name'=>$name, 'qty'=>(string) (float) ($quantities[$pid] ?? $row->qty), 'data'=>$row);
 			$this->attachments($product, $user);
 		}
 		$db->free($res);
-		$this->suggest();
+		if ($this->products) {
+			$this->suggest();
+		}
+	}
+
+	/**
+	 * Use visible validated documents of this customer and project. A document tied
+	 * to another plant must never be treated as a project-wide bill of materials.
+	 */
+	public function loadCommercial(Project $project, User $user, int $plant, bool $multiple): void
+	{
+		$db = $this->db;
+		$prefix = MAIN_DB_PREFIX;
+		$inventory = array();
+		$hints = array();
+		$types = array('commande'=>array('order','1,2,3','/commande/card.php'),
+			'facture'=>array('invoice','1,2','/compta/facture/card.php'),
+			'propal'=>array('propal','1,2,4','/comm/propal/card.php'));
+		$readProducts = isModEnabled('product') && $user->hasRight('produit','lire');
+		foreach ($types as $type=>[$module,$states,$url]) {
+			if (!$project->socid || !isModEnabled($module) || !$user->hasRight($type,'lire')) {
+				continue;
+			}
+			$sql = 'SELECT d.rowid, d.ref, d.fk_statut, e.fk_source, e.sourcetype, e.fk_target'
+				.' FROM '.$prefix.$type.' d LEFT JOIN '.$prefix.'element_element e ON '
+				."((e.sourcetype='".$type."' AND e.fk_source=d.rowid AND e.targettype IN ('powerplant','powerplant@powerplantpv','powerplantpv_powerplant'))"
+				." OR (e.targettype='".$type."' AND e.fk_target=d.rowid AND e.sourcetype IN ('powerplant','powerplant@powerplantpv','powerplantpv_powerplant')))"
+				.' WHERE d.fk_projet='.(int) $project->id.' AND d.entity='.(int) $project->entity
+				.' AND d.fk_soc='.(int) $project->socid.' AND d.fk_statut IN ('.$states.')'
+				.($type === 'facture' ? ' AND d.type IN (0,1)' : '').' ORDER BY d.rowid DESC';
+			$res = $db->query($sql);
+			if (!$res) {
+				throw new RuntimeException('PVDatabase');
+			}
+			while ($doc = $db->fetch_object($res)) {
+				$id = (int) $doc->rowid;
+				$key = $type.'-'.$id;
+				$linked = (int) ($doc->sourcetype === $type ? $doc->fk_target : $doc->fk_source);
+				if (($linked && $linked !== $plant) || (!$linked && $multiple) || isset($this->commercial[$key])
+					|| restrictedArea($user, $type, $id, '', '', 'fk_soc', 'rowid', 0, 1) <= 0) {
+					continue;
+				}
+				$this->commercial[$key] = array('id'=>$id, 'type'=>$type, 'ref'=>$doc->ref, 'url'=>DOL_URL_ROOT.$url.'?id='.$id);
+				if (!$readProducts) {
+					continue;
+				}
+				$lines = $db->query('SELECT fk_product,qty,label,description FROM '.$prefix.$type.'det WHERE fk_'.$type.'='.$id.' AND qty > 0');
+				if (!$lines) {
+					throw new RuntimeException('PVDatabase');
+				}
+				while ($line = $db->fetch_object($lines)) {
+					$pid = (int) $line->fk_product;
+					$hints[] = strip_tags($line->label.' '.$line->description);
+					if ($pid > 0 && !$this->products) {
+						$inventory[$type][$id][$pid] = ($inventory[$type][$id][$pid] ?? 0) + (float) $line->qty;
+					}
+				}
+				$db->free($lines);
+			}
+			$db->free($res);
+		}
+		// Prefer the actual installed equipment. Never sum a quote, its order
+		// and its invoice. Ambiguous sets require human review.
+		if ($inventory) {
+			$documents = reset($inventory);
+			if (count($documents) === 1) {
+				$this->inventorySource = $this->commercial[array_key_first($inventory).'-'.array_key_first($documents)]['ref'];
+				$this->commercialProducts(reset($documents), $user);
+			} else {
+				$this->warnings[] = 'PVSeveralDocuments';
+			}
+		}
+		foreach ($this->products as $line) {
+			$hints[] = $line['name'];
+		}
+		if (($this->values['raccordement'] ?? '') === 'autoconso') {
+			$case = self::recommendCase($hints);
+			if ($case) {
+				$this->values['cas_raccordement'] = $case;
+			}
+		}
+	}
+
+	/** @param array<int,float> $quantities */
+	private function commercialProducts(array $quantities, User $user): void
+	{
+		$db = $this->db;
+		$prefix = MAIN_DB_PREFIX;
+		$pv = isModEnabled('powerplantpv') && $user->hasRight('powerplantpv','powerplant','read');
+		$sql = 'SELECT p.rowid AS fk_product, '.($pv ? 'cat.code,cat.label AS category,inv.is_microinverter,inv.phase_count,panel.pmax,panel.isc,panel.voc,bat.nominal_energy,bat.nominal_voltage'
+			: 'NULL AS code,NULL AS category,NULL AS is_microinverter,NULL AS phase_count,NULL AS pmax,NULL AS isc,NULL AS voc,NULL AS nominal_energy,NULL AS nominal_voltage')
+			.' FROM '.$prefix.'product p';
+		if ($pv) {
+			$sql .= $this->productJoins();
+		}
+		$sql .= ' WHERE p.rowid IN ('.implode(',', array_map('intval', array_keys($quantities))).') AND p.fk_product_type=0 AND p.entity IN ('.$db->sanitize(getEntity('product')).')';
+		$this->readProducts($sql, $user, $quantities);
+	}
+
+	private function productJoins(): string
+	{
+		$prefix = MAIN_DB_PREFIX;
+		$sql = ' LEFT JOIN '.$prefix.'product_extrafields pe ON pe.fk_object = p.rowid'
+			.' LEFT JOIN '.$prefix.'c_powerplantpv_categorypv cat ON cat.rowid = pe.categorie_photovoltaique AND cat.active = 1';
+		foreach (array('inverter'=>'inv','pvpanel'=>'panel','battery'=>'bat') as $table => $alias) {
+			$sql .= ' LEFT JOIN '.$prefix.'powerplantpv_product_'.$table.' '.$alias.' ON '.$alias.'.fk_product = p.rowid AND '.$alias.'.entity = p.entity';
+		}
+		return $sql;
+	}
+
+	/** Only explicit, consistent D1 placement can suggest a case. */
+	public static function recommendCase(array $hints): string
+	{
+		$cases = array();
+		foreach ($hints as $hint) {
+			if (!preg_match('/\bD1\b/iu', $hint)) {
+				continue;
+			}
+			if (preg_match('/\b(non|sans|pas|sauf|option|prévoir|hors service|ou)\b|\?/iu', $hint)) {
+				return '';
+			}
+			if (preg_match('/\bD1\b.{0,30}(?:coffret (?:externe|séparé)|en amont du tableau|hors tableau)/iu', $hint)) {
+				$cases['cas1'] = true;
+			}
+			if (preg_match('/\bD1\b.{0,30}(?:intégr[ée]e? (?:au|dans le) tableau|dans le tableau)/iu', $hint)) {
+				$cases['cas2'] = true;
+			}
+		}
+		return count($cases) === 1 ? array_key_first($cases) : '';
+	}
+
+	/** New worksheets only. Never replace a saved attachment selection. */
+	public static function recommendedFiles(array $files, array $preferences): array
+	{
+		$selected = array_intersect($preferences, array_keys($files));
+		foreach ($files as $key=>$item) {
+			$pattern = match (true) {
+				$item['product'] < 0 => '/unifilaire|sch[ée]ma.*(?:pv|[ée]lectrique|consuel)/iu',
+				$item['product'] === 0 => '/\b(?:rge|qualipv|qualifelec|consuel|décennale|rc pro)\b/iu',
+				default => '/fiche[ _-]*technique|datasheet|certificat.*(?:conformit|50549)|en[ _-]*50549/iu',
+			};
+			if (preg_match($pattern, $item['name'])) {
+				$selected[] = $key;
+			}
+		}
+		return array_values(array_unique($selected));
 	}
 
 	/** @param int|string|null $micro */
@@ -141,8 +308,14 @@ final class PvConsuelSources
 			'MODULE'=>'panel', 'COFFAC'=>'ac', 'COFFDC'=>'dc', 'BATTER'=>'battery',
 			'ONDULE'=>((string) $micro === '1' || ($micro === null && preg_match('/micro[- ]?(inverter|onduleur)/iu', $label))) ? 'micro' : ((string) $micro === '0' ? 'inverter' : 'other'),
 			'BACKUP','SECOURS'=>'backup', 'PROTEC','PROTECTION'=>'protection', 'OPTMIZ'=>'optimizer', 'DATLOG'=>'gateway',
-			default=>preg_match('/backup|back[- ]up|secours|inverseur de source/iu', $label) ? 'backup'
+			default=>match (true) {
+				(bool) preg_match('/micro[- ]?(inverter|onduleur)/iu', $label)=>'micro',
+				(bool) preg_match('/onduleur (?:string|photovoltaïque)|string inverter/iu', $label)=>'inverter',
+				(bool) preg_match('/batterie (?:lithium|photovoltaïque)|stockage batterie/iu', $label)=>'battery',
+				(bool) preg_match('/(?:panneau|module) (?:solaire|photovoltaïque)/iu', $label)=>'panel',
+				default=>preg_match('/backup|back[- ]up|secours|inverseur de source/iu', $label) ? 'backup'
 				: (preg_match('/disjoncteur|parafoudre|protection|différentiel|sectionneur/iu', $label) ? 'protection' : 'other'),
+			},
 		};
 	}
 
@@ -160,6 +333,11 @@ final class PvConsuelSources
 		}
 		$inv = $inverters[0];
 		$micro = $inv['family'] === 'micro';
+		if (($micro && $batteries && !preg_match('/\bAC\b/iu', $batteries[0]['name']))
+			|| (!$micro && !$batteries && !empty($groups['dc']) && preg_match('/fusible|surintensit/iu', implode(' ', array_column($groups['dc'], 'name'))))) {
+			$this->warnings[] = 'PVMixed';
+			return;
+		}
 		$this->model = $micro ? 'c22' : ($batteries ? 'c5' : 'a5');
 		$this->values['marque_modele'] = $this->values['marque_modele_5a'] = $inv['name'];
 		$this->values['nb_onduleurs'] = $inv['qty'];

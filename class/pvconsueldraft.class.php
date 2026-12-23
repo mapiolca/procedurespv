@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+require_once __DIR__.'/consuel.class.php';
+
 /** One versioned worksheet per project, plant and form. Attachments are live references. */
 final class PvConsuelDraft
 {
@@ -39,8 +41,9 @@ final class PvConsuelDraft
 		}
 		$item = $db->fetch_object($res);
 		$db->free($res);
-		$out = array('revision'=>0, 'values'=>array(), 'files'=>array(), 'roles'=>array());
+		$out = array('id'=>0, 'revision'=>0, 'values'=>array(), 'files'=>array(), 'roles'=>array());
 		if (is_object($item)) {
+			$out['id'] = (int) $item->rowid;
 			$out['revision'] = (int) $item->revision;
 			$out['values'] = json_decode($item->answers, true, 8, JSON_THROW_ON_ERROR);
 			$res = $db->query('SELECT file_key FROM '.MAIN_DB_PREFIX.'pvproc_form_file WHERE entity = '.$this->entity.' AND fk_form = '.((int) $item->rowid));
@@ -95,13 +98,13 @@ final class PvConsuelDraft
 	 * @param list<string> $selected
 	 * @param array<int,string> $roles
 	 */
-	public function save(Project $project, int $plant, string $model, User $actor, int $revision, array $values, array $offered, array $selected, bool $remember, array $roles): void
+	public function save(Project $project, int $plant, string $model, User $actor, int $revision, array $values, array $offered, array $selected, bool $remember, array $roles, ?PvConsuelSources $source = null, array $documents = array()): int
 	{
 		$db = $this->db;
 		$uid = (int) $actor->id;
 		$entity = $this->entity;
 		if ((int) $project->id !== $this->projectId || (int) $project->entity !== $entity || $plant !== $this->plantId || $model !== $this->model
-			|| !$actor->hasRight('procedurespv','consuel','write') || $project->restrictedProjectArea($actor, 'write') <= 0 || array_diff($selected, array_keys($offered))) {
+			|| !Consuel::allowed($project, $actor, true) || array_diff($selected, array_keys($offered))) {
 			throw new RuntimeException('PVInvalid');
 		}
 		$values = PvConsuelForm::validate($model, $values);
@@ -120,15 +123,29 @@ final class PvConsuelDraft
 			if ((int) ($row->revision ?? 0) !== $revision) {
 				throw new RuntimeException('PVConflict');
 			}
+			$dossier = new Consuel($db);
 			if (is_object($row)) {
 				$id = (int) $row->rowid;
+				if ($dossier->fetch($id) <= 0 || !Consuel::editable($dossier->status)) {
+					throw new RuntimeException('PVLocked');
+				}
 				$ok = $db->query("UPDATE ".$table." SET revision = revision + 1, answers = '".$json."', fk_user_modif = ".$uid." WHERE ".$this->scope);
 			} else {
 				$ok = $db->query('INSERT INTO '.$table.' (entity,fk_project,fk_plant,form_code,answers,fk_user_modif) VALUES ('.$entity.','.((int) $project->id).','.$plant.",'".$db->escape($model)."','".$json."',".$uid.')');
 				$id = $ok ? (int) $db->last_insert_id($table) : 0;
+				if ($id > 0) {
+					$dossier->createForForm($id, $entity, $uid, 1);
+				}
 			}
 			if (!$ok || !$id || !$db->query('DELETE FROM '.MAIN_DB_PREFIX.'pvproc_form_file WHERE entity = '.$entity.' AND fk_form = '.$id)) {
 				throw new RuntimeException('PVDatabase');
+			}
+			$dossier->linkScope($id, $this->projectId, $plant);
+			foreach ($source->commercial ?? array() as $item) {
+				$dossier->link($id, $item['type'], $item['id']);
+			}
+			if ($source) {
+				PvConsuelPdf::replace($db, $entity, $id, $revision+1, $documents);
 			}
 			// Update only the products still visible to this editor.
 			foreach ($roles as $product => $family) {
@@ -160,6 +177,7 @@ final class PvConsuelDraft
 			if (!$db->commit()) {
 				throw new RuntimeException('PVDatabase');
 			}
+			return $id;
 		} catch (Throwable $e) {
 			$db->rollback();
 			throw $e;

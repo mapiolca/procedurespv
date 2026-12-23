@@ -8,6 +8,7 @@ parameters:
 		- ../class
 		- ../core
 		- ../project
+		- ../consuel
 		- ../admin
 		- ../lib
 	scanDirectories:
