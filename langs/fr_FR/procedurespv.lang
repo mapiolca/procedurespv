@@ -155,6 +155,7 @@ BeneficiarySiret=N° SIRET du bénéficiaire
 BeneficiarySiretHelp=Le SIRET contient 14 chiffres et identifie le bénéficiaire du raccordement.
 BeneficiarySiretRequired=Le SIRET du bénéficiaire est obligatoire pour ce statut.
 BeneficiarySiretInvalid=Le SIRET du bénéficiaire doit contenir 14 chiffres.
+BeneficiaryCheckRequired=Le bénéficiaire doit être vérifié. Contactez votre interlocuteur avant de soumettre la collecte.
 BeneficiaryCompanyDetails=Bénéficiaire du raccordement
 CompanyWithoutSiret=Cette entreprise ne possède pas de SIRET
 CompanyInseeCode=Code INSEE de la commune du registre du commerce

@@ -155,6 +155,7 @@ BeneficiarySiret=Beneficiary SIRET number
 BeneficiarySiretHelp=The SIRET contains 14 digits and identifies the grid connection beneficiary.
 BeneficiarySiretRequired=The beneficiary SIRET number is required for this status.
 BeneficiarySiretInvalid=The beneficiary SIRET number must contain 14 digits.
+BeneficiaryCheckRequired=The beneficiary must be verified. Please contact your representative before submitting the form.
 BeneficiaryCompanyDetails=Grid connection beneficiary
 CompanyWithoutSiret=This company does not have a SIRET number
 CompanyInseeCode=INSEE code of the trade register town

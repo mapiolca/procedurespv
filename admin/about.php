@@ -17,6 +17,7 @@ if (!$loaded) {
 	die('Include of main fails');
 }
 require_once dol_buildpath('/procedurespv/lib/procedurespv.lib.php', 0);
+require_once dol_buildpath('/procedurespv/core/modules/modProceduresPV.class.php', 0);
 
 $langs->loadLangs(array('admin', 'procedurespv@procedurespv'));
 
@@ -40,7 +41,7 @@ print dol_get_fiche_head($head, 'about', $langs->trans('ProceduresPVSetup'), -1,
 print '<table class="noborder centpercent">';
 print '<tr class="liste_titre"><td>'.$langs->trans('Information').'</td><td>'.$langs->trans('Value').'</td></tr>';
 print '<tr class="oddeven"><td>'.$langs->trans('ModuleName').'</td><td>'.$langs->trans('ProceduresPV').'</td></tr>';
-print '<tr class="oddeven"><td>'.$langs->trans('Version').'</td><td>0.1.0</td></tr>';
+print '<tr class="oddeven"><td>'.$langs->trans('Version').'</td><td>'.dol_escape_htmltag(modProceduresPV::VERSION).'</td></tr>';
 print '<tr class="oddeven"><td>'.$langs->trans('Publisher').'</td><td>Pierre Ardoin</td></tr>';
 print '<tr class="oddeven"><td>'.$langs->trans('Description').'</td><td>'.$langs->trans('ProceduresPVShortDescription').'</td></tr>';
 print '<tr class="oddeven"><td>'.$langs->trans('Compatibility').'</td><td>Dolibarr 20.0+ / PHP 8.0+</td></tr>';

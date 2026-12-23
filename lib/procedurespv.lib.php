@@ -133,7 +133,8 @@ function procedurespvGetRaccordementUploadDir($object)
 
 	$uploadDir = function_exists('getMultidirOutput') ? getMultidirOutput($object, 'procedurespv', 1) : '';
 	if ($uploadDir !== '' && strpos($uploadDir, 'error-') !== 0) {
-		return $uploadDir;
+		// FormFile looks up the exact ECM directory, stored without a trailing slash.
+		return rtrim($uploadDir, '/');
 	}
 
 	$objectEntity = !empty($object->entity) ? (int) $object->entity : (int) $conf->entity;

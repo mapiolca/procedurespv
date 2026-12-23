@@ -14,6 +14,8 @@ include_once DOL_DOCUMENT_ROOT.'/core/modules/DolibarrModules.class.php';
  */
 class modProceduresPV extends DolibarrModules
 {
+	public const VERSION = '1.0.0';
+
 	/**
 	 * Constructor.
 	 *
@@ -32,7 +34,7 @@ class modProceduresPV extends DolibarrModules
 		$this->name = preg_replace('/^mod/i', '', get_class($this));
 		$this->description = 'ProceduresPVModuleDescription';
 		$this->descriptionlong = 'ProceduresPVModuleDescriptionLong';
-		$this->version = '0.1.0';
+		$this->version = self::VERSION;
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->rights_class);
 		$this->picto = 'fa-solar-panel';
 		$this->editor_name = 'Pierre Ardoin';

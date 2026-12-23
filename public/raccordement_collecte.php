@@ -555,7 +555,7 @@ if ($action === 'lookup_siret') {
 		exit;
 	}
 	$synchronizer = new BeneficiarySync($db);
-	echo json_encode(array('result' => $synchronizer->getPrefillBySiret(GETPOST('siret', 'alphanohtml'), (int) $object->entity)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	echo json_encode(array('result' => $synchronizer->getPrefillBySiret(GETPOST('siret', 'alphanohtml'), (int) $object->entity, (int) $object->fk_soc)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	exit;
 }
 
@@ -1056,6 +1056,13 @@ if ($linkUsable && $action === 'submit_collecte') {
 	}
 	if ($clientSiret !== '' && !preg_match('/^\d{14}$/', $clientSiret)) {
 		$uploadErrors[] = $langs->trans('BeneficiarySiretInvalid');
+	} elseif ($clientSiret !== '') {
+		// Reject an unrelated existing beneficiary before storing any signed documents.
+		$beneficiaryCheck = new BeneficiarySync($db);
+		$beneficiaryCheck->findForCollection($clientSiret, $object->entity, $object->fk_soc);
+		if ($beneficiaryCheck->error !== '') {
+			$uploadErrors[] = $langs->trans($beneficiaryCheck->error);
+		}
 	}
 	foreach (procedurespvPublicGetMandatePowerDefinitions() as $powerCode => $powerDefinition) {
 		if (empty($mandatePowers[$powerCode])) {
