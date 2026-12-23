@@ -181,7 +181,7 @@ verify(PvConsuelSources::family('', 'Micro-onduleur PV test', null) === 'micro',
 $conf->entity = $p->entity = $p->id = 1;
 $item = new Consuel($db);
 verify($item->fetch(1) === 1 && $item->ref === 'CSL-000001' && $item->status === Consuel::DRAFT, 'numbered draft');
-verify($db->pdo->query("SELECT COUNT(*) FROM erp_element_element WHERE sourcetype='project' AND targettype='procedurespv_consuel'")->fetchColumn() === 1, 'unique project link');
+verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_element_element WHERE sourcetype='project' AND targettype='procedurespv_consuel'")->fetchColumn() === 1, 'unique project link');
 rejects(fn()=>$item->transition($p,$u,2,Consuel::VISA), 'PVInvalid');
 rejects(fn()=>$item->transition($p,$u,2,Consuel::READY), 'PVRequired');
 $answers = array_replace($answers, array('adresse'=>'Site', 'commune'=>'Test', 'code_postal'=>'33000'));
@@ -202,7 +202,7 @@ foreach (array(1,2,3,2,4,0,1,2,5) as $status) {
 		rejects(fn()=>$save($item->revision, array(), false), 'PVLocked');
 	}
 }
-verify(!$item->nextStatuses() && $db->pdo->query('SELECT COUNT(*) FROM erp_pvproc_consuel_event')->fetchColumn() === 10, 'visa terminal and history');
+verify(!$item->nextStatuses() && (int) $db->pdo->query('SELECT COUNT(*) FROM erp_pvproc_consuel_event')->fetchColumn() === 10, 'visa terminal and history');
 $p->id = 2;
 $id = $next->save($p, 0, 'c22', $u, 0, $answers, array(), array(), false, array());
 $item->fetch($id);
@@ -211,7 +211,7 @@ verify(!$item->nextStatuses(), 'abandon terminal');
 $db->pdo->exec("INSERT INTO erp_pvproc_project_form (entity,fk_project,fk_plant,form_code,answers,fk_user_modif) VALUES (1,3,8,'a5','{}',8)");
 $item->migrateDrafts(1);
 $item->migrateDrafts(1);
-verify($item->fetch(3) === 1 && $item->fk_plant === 8 && $db->pdo->query("SELECT COUNT(*) FROM erp_element_element WHERE fk_target=3")->fetchColumn() === 2, 'idempotent draft migration and plant link');
+verify($item->fetch(3) === 1 && $item->fk_plant === 8 && (int) $db->pdo->query("SELECT COUNT(*) FROM erp_element_element WHERE fk_target=3")->fetchColumn() === 2, 'idempotent draft migration and plant link');
 $conf->entity = 2;
 verify($item->fetch(1) === 0, 'foreign entity hidden');
 echo $count." checks passed\n";
