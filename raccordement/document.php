@@ -11,15 +11,7 @@
  * Native attached-files tab for a raccordement.
  */
 
-$loaded = 0;
-if (file_exists(__DIR__.'/../../main.inc.php')) {
-	$loaded = require __DIR__.'/../../main.inc.php';
-} elseif (file_exists(__DIR__.'/../../../main.inc.php')) {
-	$loaded = require __DIR__.'/../../../main.inc.php';
-}
-if (!$loaded) {
-	die('Include of main fails');
-}
+require '../../../main.inc.php';
 require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/lib/images.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.formfile.class.php';

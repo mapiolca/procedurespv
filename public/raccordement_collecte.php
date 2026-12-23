@@ -14,15 +14,7 @@ if (!defined('NOREQUIREMENU')) {
 	define('NOREQUIREMENU', 1);
 }
 
-$loaded = 0;
-if (file_exists(__DIR__.'/../../main.inc.php')) {
-	$loaded = require __DIR__.'/../../main.inc.php';
-} elseif (file_exists(__DIR__.'/../../../main.inc.php')) {
-	$loaded = require __DIR__.'/../../../main.inc.php';
-}
-if (!$loaded) {
-	die('Include of main fails');
-}
+require '../../../main.inc.php';
 require_once dol_buildpath('/procedurespv/class/raccordement.class.php', 0);
 require_once dol_buildpath('/procedurespv/class/publiclink.class.php', 0);
 require_once dol_buildpath('/procedurespv/class/piece.class.php', 0);
@@ -555,7 +547,7 @@ if ($action === 'lookup_siret') {
 		exit;
 	}
 	$synchronizer = new BeneficiarySync($db);
-	echo json_encode(array('result' => $synchronizer->getPrefillBySiret(GETPOST('siret', 'alphanohtml'), (int) $object->entity, (int) $object->fk_soc)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	echo json_encode(array('result' => $synchronizer->getPrefillBySiret(GETPOST('siret', 'alphanohtml'), (int) $object->entity)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	exit;
 }
 
@@ -1056,13 +1048,6 @@ if ($linkUsable && $action === 'submit_collecte') {
 	}
 	if ($clientSiret !== '' && !preg_match('/^\d{14}$/', $clientSiret)) {
 		$uploadErrors[] = $langs->trans('BeneficiarySiretInvalid');
-	} elseif ($clientSiret !== '') {
-		// Reject an unrelated existing beneficiary before storing any signed documents.
-		$beneficiaryCheck = new BeneficiarySync($db);
-		$beneficiaryCheck->findForCollection($clientSiret, $object->entity, $object->fk_soc);
-		if ($beneficiaryCheck->error !== '') {
-			$uploadErrors[] = $langs->trans($beneficiaryCheck->error);
-		}
 	}
 	foreach (procedurespvPublicGetMandatePowerDefinitions() as $powerCode => $powerDefinition) {
 		if (empty($mandatePowers[$powerCode])) {

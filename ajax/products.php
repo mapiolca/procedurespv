@@ -4,15 +4,7 @@
 if (!defined('NOREQUIREMENU')) {
 	define('NOREQUIREMENU', 1);
 }
-$loaded = 0;
-if (file_exists(__DIR__.'/../../main.inc.php')) {
-	$loaded = require __DIR__.'/../../main.inc.php';
-} elseif (file_exists(__DIR__.'/../../../main.inc.php')) {
-	$loaded = require __DIR__.'/../../../main.inc.php';
-}
-if (!$loaded) {
-	die('Include of main fails');
-}
+require '../../../main.inc.php';
 require_once dol_buildpath('/procedurespv/class/raccordementequipment.class.php', 0);
 require_once dol_buildpath('/procedurespv/lib/procedurespv.lib.php', 0);
 

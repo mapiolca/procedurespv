@@ -21,51 +21,26 @@ class BeneficiarySync
 	/** @param string $siret SIRET @param int $entity Owning entity, 0 for accessible entities @return Societe|null */
 	public function findBySiret($siret, $entity = 0)
 	{
-		$this->error = '';
 		$siret = preg_replace('/\D+/', '', $siret);
 		if (!is_string($siret) || strlen($siret) !== 14) {
 			return null;
 		}
 		$entityFilter = $entity > 0 ? (string) ((int) $entity) : getEntity('societe');
-		// Dolibarr exposes societe.siret as Societe::idprof2.
-		$sql = 'SELECT rowid FROM '.MAIN_DB_PREFIX.'societe WHERE siret = \''.$this->db->escape($siret).'\' AND entity IN ('.$entityFilter.') ORDER BY entity DESC, rowid ASC'.$this->db->plimit(1);
+		$sql = 'SELECT rowid FROM '.MAIN_DB_PREFIX.'societe WHERE idprof2 = \''.$this->db->escape($siret).'\' AND entity IN ('.$entityFilter.') ORDER BY entity DESC, rowid ASC'.$this->db->plimit(1);
 		$resql = $this->db->query($sql);
-		if (!$resql) {
-			$this->error = 'BeneficiaryCheckRequired';
-			return null;
-		}
-		$obj = $this->db->fetch_object($resql);
+		$obj = $resql ? $this->db->fetch_object($resql) : false;
 		if (!is_object($obj)) {
 			return null;
 		}
 		$thirdparty = new Societe($this->db);
 		$result = $thirdparty->fetch((int) $obj->rowid);
-		if ($result <= 0) {
-			$this->error = 'BeneficiaryCheckRequired';
-			return null;
-		}
-		return $thirdparty;
+		return $result > 0 ? $thirdparty : null;
 	}
 
-	/** Return the linked beneficiary, or null for a new SIRET. Check error before creating a third party. */
-	public function findForCollection($siret, $entity, $linkedThirdpartyId)
+	/** @param string $siret SIRET @param int $entity Owning entity, 0 for accessible entities @return array<string,mixed> */
+	public function getPrefillBySiret($siret, $entity = 0)
 	{
-		if ((int) $entity <= 0) {
-			$this->error = 'BeneficiaryCheckRequired';
-			return null;
-		}
-		$thirdparty = $this->findBySiret($siret, (int) $entity);
-		if ($thirdparty && (int) $thirdparty->id !== (int) $linkedThirdpartyId) {
-			$this->error = 'BeneficiaryCheckRequired';
-			return null;
-		}
-		return $thirdparty;
-	}
-
-	/** A public link only authorizes access to the third party linked to its request. */
-	public function getPrefillBySiret($siret, $entity, $linkedThirdpartyId)
-	{
-		$thirdparty = $this->findForCollection($siret, $entity, $linkedThirdpartyId);
+		$thirdparty = $this->findBySiret($siret, $entity);
 		if (!is_object($thirdparty)) {
 			return array();
 		}
@@ -76,7 +51,7 @@ class BeneficiarySync
 		if (is_object($obj)) {
 			$contact = new Contact($this->db);
 			if ($contact->fetch((int) $obj->rowid) > 0) {
-				$result['contact'] = array('civility' => (string) $contact->civility_code, 'lastname' => (string) $contact->lastname, 'firstname' => (string) $contact->firstname, 'function' => (string) $contact->poste, 'email' => (string) $contact->email, 'phone' => (string) $contact->phone_pro, 'mobile' => (string) $contact->phone_mobile);
+				$result['contact'] = array('civility' => (string) $contact->civility_code, 'lastname' => (string) $contact->lastname, 'firstname' => (string) $contact->firstname, 'function' => (string) $contact->poste, 'email' => (string) $contact->email, 'phone' => (string) $contact->phone, 'mobile' => (string) $contact->phone_mobile);
 			}
 		}
 		return $result;
@@ -103,10 +78,7 @@ class BeneficiarySync
 			return -1;
 		}
 		$contactData = isset($payload['beneficiary_contact']) && is_array($payload['beneficiary_contact']) ? $payload['beneficiary_contact'] : array();
-		$thirdparty = $this->findForCollection($siret, $raccordement->entity, $raccordement->fk_soc);
-		if ($this->error !== '') {
-			return -1;
-		}
+		$thirdparty = $this->findBySiret($siret, (int) $raccordement->entity);
 		$isNew = !is_object($thirdparty);
 		if ($isNew) {
 			$thirdparty = new Societe($this->db);
@@ -153,7 +125,7 @@ class BeneficiarySync
 		$contact->firstname = (string) ($contactData['firstname'] ?? '');
 		$contact->poste = (string) ($contactData['function'] ?? '');
 		$contact->email = (string) ($payload['client_email'] ?? '');
-		$contact->phone_pro = (string) ($payload['client_phone'] ?? '');
+		$contact->phone = (string) ($payload['client_phone'] ?? '');
 		$contact->phone_mobile = (string) ($contactData['mobile'] ?? '');
 		$contact->address = $thirdparty->address;
 		$contact->zip = $thirdparty->zip;

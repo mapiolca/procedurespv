@@ -1,13 +1,5 @@
 # ChangeLog
 
-## 1.0.0
-
-- Première version stable du parcours de raccordement ENEDIS, de la collecte client à la mise en service.
-- Conservation du chargement sous `htdocs/custom` et `htdocs` de la version 0.1.0.
-- Affichage de la version du descripteur dans la page « À propos ».
-- Correction de la tentative de réindexation des fichiers joints à la réouverture de la synthèse sous Dolibarr 20.
-- Recherche du SIRET dans la colonne native Dolibarr et synchronisation du téléphone professionnel du contact. Le préremplissage et la modification d’un tiers existant par lien public sont limités au tiers rattaché au raccordement dans son entité.
-
 ## 0.1.0
 
 - Initialisation du squelette du module `procedurespv`.

@@ -161,11 +161,10 @@ Résultats attendus : l’historique précédent est conservé, les actions impo
 
 ## Scénario 7 - Bénéficiaire et SIRET
 
-1. Saisir le SIRET du Tiers rattaché au raccordement et vérifier le préremplissage de ses coordonnées et de son Contact.
+1. Saisir le SIRET d’un Tiers accessible et vérifier le préremplissage de ses coordonnées et de son Contact.
 2. Modifier une coordonnée dans la collecte puis soumettre.
 3. Vérifier la mise à jour du Tiers et du Contact dans la bonne entité.
 4. Recommencer avec un SIRET inconnu et vérifier la création du Tiers.
-5. Présenter le SIRET d’un autre tiers existant. Vérifier l’absence de préremplissage, le refus avant création du mandat et l’absence de modification du tiers.
 
 Résultats attendus : la synchronisation est atomique, respecte les droits et ne laisse aucune création partielle en cas d’erreur.
 
@@ -247,7 +246,6 @@ Résultats attendus : les suggestions proviennent du service IGN Géoplateforme,
 4. Vérifier que le tiers, le projet, la centrale photovoltaïque et le responsable sont affichés avec leur pictogramme, leur libellé ou référence et leur infobulle `getNomUrl()`.
 5. Retirer le droit de lecture de chaque objet lié et contrôler que son rendu natif n’est plus cliquable.
 6. Refaire les contrôles documentaires sur un raccordement partagé depuis une autre entité et vérifier que le répertoire de l’entité propriétaire reste utilisé.
-7. Après dépôt d’une pièce et génération d’un mandat, alterner deux fois entre la synthèse et « Fichiers joints ». Vérifier l’absence d’erreur de doublon `uk_ecm_files` et la présence d’une seule ligne par fichier dans `ecm_files` pour l’entité et le chemin concernés.
 
 Résultats attendus : le bloc et les actions proviennent de `FormFile`, aucun identifiant brut ne remplace un objet résoluble, et les droits ainsi que l’entité propriétaire sont respectés.
 

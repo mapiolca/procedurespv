@@ -11,15 +11,7 @@
  * Native events/agenda tab for a raccordement.
  */
 
-$loaded = 0;
-if (file_exists(__DIR__.'/../../main.inc.php')) {
-	$loaded = require __DIR__.'/../../main.inc.php';
-} elseif (file_exists(__DIR__.'/../../../main.inc.php')) {
-	$loaded = require __DIR__.'/../../../main.inc.php';
-}
-if (!$loaded) {
-	die('Include of main fails');
-}
+require '../../../main.inc.php';
 require_once DOL_DOCUMENT_ROOT.'/core/lib/company.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
 require_once dol_buildpath('/procedurespv/class/raccordement.class.php', 0);

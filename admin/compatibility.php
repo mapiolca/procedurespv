@@ -7,15 +7,7 @@
  * (at your option) any later version.
  */
 
-$loaded = 0;
-if (file_exists(__DIR__.'/../../main.inc.php')) {
-	$loaded = require __DIR__.'/../../main.inc.php';
-} elseif (file_exists(__DIR__.'/../../../main.inc.php')) {
-	$loaded = require __DIR__.'/../../../main.inc.php';
-}
-if (!$loaded) {
-	die('Include of main fails');
-}
+require '../../../main.inc.php';
 require_once dol_buildpath('/procedurespv/lib/procedurespv.lib.php', 0);
 require_once dol_buildpath('/procedurespv/class/procedurespvcompatibility.class.php', 0);
 
