@@ -14,7 +14,15 @@ if (!defined('NOREQUIREMENU')) {
 	define('NOREQUIREMENU', 1);
 }
 
-require '../../../main.inc.php';
+$loaded = 0;
+if (file_exists(__DIR__.'/../../main.inc.php')) {
+	$loaded = require __DIR__.'/../../main.inc.php';
+} elseif (file_exists(__DIR__.'/../../../main.inc.php')) {
+	$loaded = require __DIR__.'/../../../main.inc.php';
+}
+if (!$loaded) {
+	die('Include of main fails');
+}
 require_once dol_buildpath('/procedurespv/class/raccordement.class.php', 0);
 require_once dol_buildpath('/procedurespv/class/publiclink.class.php', 0);
 require_once dol_buildpath('/procedurespv/class/piece.class.php', 0);

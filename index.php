@@ -7,7 +7,15 @@
  * (at your option) any later version.
  */
 
-require '../../main.inc.php';
+$loaded = 0;
+if (file_exists(__DIR__.'/../main.inc.php')) {
+	$loaded = require __DIR__.'/../main.inc.php';
+} elseif (file_exists(__DIR__.'/../../main.inc.php')) {
+	$loaded = require __DIR__.'/../../main.inc.php';
+}
+if (!$loaded) {
+	die('Include of main fails');
+}
 
 $langs->loadLangs(array('procedurespv@procedurespv'));
 

@@ -7,7 +7,15 @@
  * (at your option) any later version.
  */
 
-require '../../../main.inc.php';
+$loaded = 0;
+if (file_exists(__DIR__.'/../../main.inc.php')) {
+	$loaded = require __DIR__.'/../../main.inc.php';
+} elseif (file_exists(__DIR__.'/../../../main.inc.php')) {
+	$loaded = require __DIR__.'/../../../main.inc.php';
+}
+if (!$loaded) {
+	die('Include of main fails');
+}
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
 require_once dol_buildpath('/procedurespv/class/raccordement.class.php', 0);
 require_once dol_buildpath('/procedurespv/class/raccordementworkflow.class.php', 0);

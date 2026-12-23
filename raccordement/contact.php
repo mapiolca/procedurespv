@@ -11,7 +11,15 @@
  * Native contacts/addresses tab for a raccordement.
  */
 
-require '../../../main.inc.php';
+$loaded = 0;
+if (file_exists(__DIR__.'/../../main.inc.php')) {
+	$loaded = require __DIR__.'/../../main.inc.php';
+} elseif (file_exists(__DIR__.'/../../../main.inc.php')) {
+	$loaded = require __DIR__.'/../../../main.inc.php';
+}
+if (!$loaded) {
+	die('Include of main fails');
+}
 require_once DOL_DOCUMENT_ROOT.'/contact/class/contact.class.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.formcompany.class.php';
 require_once dol_buildpath('/procedurespv/class/raccordement.class.php', 0);
