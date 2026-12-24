@@ -2,6 +2,7 @@
 
 ## 1.0.0 — Recette Consuel
 
+- Accueil du menu Consuel avec graphiques natifs par état et formulaire, effectifs cliquables et derniers dossiers créés. Recharger le module pour actualiser le menu.
 - Picto de téléchargement à droite de la référence dans les listes Consuel, projet et centrale. Menu AJAX avec aperçu natif des PDF et téléchargement des documents accessibles.
 - Filtres de colonne, tris et sélecteur de colonnes natifs sur la liste Consuel. Conservation des critères entre les pages et lors du retour des statistiques.
 - Accès aux statistiques Consuel par le menu gauche jusqu’à Dolibarr 23 et par le bouton natif de la liste à partir de la version 24. Les deux vues partagent les mêmes filtres.

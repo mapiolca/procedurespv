@@ -43,7 +43,7 @@ class modProceduresPV extends DolibarrModules
 		$write = $read.' && $user->hasRight("procedurespv","consuel","write")';
 		$this->menu = array(array(
 			'fk_menu'=>'fk_mainmenu=powerplantpv', 'leftmenu'=>'pvconsuel',
-			'titre'=>'PVConsuel', 'url'=>'/procedurespv/consuel/list.php', 'position'=>1100,
+			'titre'=>'PVConsuel', 'url'=>'/procedurespv/consuel/index.php', 'position'=>1100,
 			'prefix'=>img_picto('', 'fa-file-contract', 'class="paddingright pictofixedwidth valignmiddle"'), 'perms'=>$read,
 		) + $menu);
 		foreach (array(

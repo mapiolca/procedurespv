@@ -5,15 +5,12 @@ require __DIR__.'/bootstrap.inc.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/dolgraph.class.php';
 
 require __DIR__.'/list.inc.php';
-$counts = array('status'=>array_fill_keys(array_keys(Consuel::LABELS), 0), 'model'=>array_fill_keys(array_keys(PvConsuelForm::MODELS), 0));
-foreach ($rows as [$item]) {
-	$counts['status'][$item->status]++;
-	$counts['model'][$item->form_code]++;
-}
+$counts = pvConsuelCounts($rows);
 llxHeader('', $title);
 require __DIR__.'/tpl/list.tpl.php';
 print '<p class="opacitymedium">'.$langs->trans('PVStatsScope').'</p><div class="fichecenter">';
-foreach ($counts as $dimension=>$distribution) {
+foreach (array('status','model') as $dimension) {
+	$distribution = $counts[$dimension];
 	$byStatus = $dimension === 'status';
 	$title = $langs->trans($byStatus ? 'PVByStatus' : 'PVByModel');
 	print '<div class="'.($byStatus ? 'fichehalfleft' : 'fichehalfright').'">';

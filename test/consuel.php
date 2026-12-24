@@ -60,6 +60,7 @@ function dolGetButtonTitle($label, $help, $icon, $url, $id = '', $status = 1, $p
 	return $label.'|'.$status.'|'.$url.';';
 }
 function dolGetButtonTitleSeparator() { return '/'; }
+function dol_escape_htmltag($value) { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 
 function GETPOST($name, $type) { return $_GET[$name] ?? ''; }
 function GETPOSTISSET($name) { return isset($_GET[$name]); }
@@ -67,6 +68,28 @@ function GETPOSTINT($name) { return (int) ($_GET[$name] ?? 0); }
 function isModEnabled($name) { return false; }
 
 verify(!isset(pvConsuelListFields()['documents']), 'documents belong beside the reference');
+$counts = pvConsuelCounts(array());
+verify(array_sum($counts['status']) === 0 && array_sum($counts['model']) === 0, 'empty dashboard');
+$sample = array();
+foreach (array_keys(Consuel::LABELS) as $status) {
+	$sample[] = array((object) array('status'=>$status, 'form_code'=>'c5'));
+}
+$sample[] = array((object) array('status'=>Consuel::DRAFT, 'form_code'=>'a5'));
+$sample[] = array((object) array('status'=>Consuel::DRAFT, 'form_code'=>'a5'));
+$counts = pvConsuelCounts($sample);
+verify(array_sum($counts['status']) === count($sample) && array_sum($counts['model']) === count($sample), 'both charts use every visible dossier');
+verify($counts['status'][Consuel::DRAFT] === 3 && $counts['matrix'][Consuel::DRAFT]['a5'] === 2, 'draft and model intersect');
+foreach ($counts['matrix'] as $status=>$cells) {
+	verify(array_sum($cells) === $counts['status'][$status], 'consistent row total for status '.$status);
+}
+foreach ($counts['model'] as $code=>$number) {
+	verify(array_sum(array_column($counts['matrix'], $code)) === $number, 'consistent column total for '.$code);
+}
+verify(pvConsuelCountLink('list.php', 2, 0, 'a5') === '<a href="list.php?search_status=0&amp;search_model=a5">2</a>', 'combined link preserves zero status');
+verify(pvConsuelCountLink('list.php', 3, 0) === '<a href="list.php?search_status=0">3</a>', 'status link');
+verify(pvConsuelCountLink('list.php', 2, null, 'a5') === '<a href="list.php?search_model=a5">2</a>', 'model link');
+verify(pvConsuelCountLink('list.php', 10) === '<a href="list.php">10</a>', 'grand total opens unfiltered list');
+verify(!str_contains(pvConsuelCountLink('list.php', 0), 'href'), 'empty cell has no link');
 $_GET = array('year'=>'2026', 'status'=>'0', 'model'=>'c5', 'search'=>'Test PV');
 $filters = pvConsuelListFilters(false);
 verify($filters === array('search_all'=>'Test PV','search_status'=>0,'search_model'=>'c5','search_year'=>2026), 'legacy filters preserve draft zero');

@@ -4,7 +4,7 @@ if (!defined('PV_CONSUEL_ENTRY')) {
 	exit;
 }
 // A bookmark or Agenda link can be opened from an unrelated top menu.
-if (in_array(PV_CONSUEL_ENTRY, array('card','blank','list','stats','library'), true)) {
+if (in_array(PV_CONSUEL_ENTRY, array('card','blank','index','list','stats','library'), true)) {
 	$_GET['mainmenu'] ??= 'powerplantpv';
 }
 define('CSRFCHECK_WITH_TOKEN', 1);
@@ -18,7 +18,7 @@ if (!isModEnabled('procedurespv') || !isModEnabled('powerplantpv') || !isModEnab
 	accessforbidden();
 }
 $root = dol_buildpath('/procedurespv/consuel/', 1);
-if (in_array(PV_CONSUEL_ENTRY, array('list','blank','library','preview','stats'), true)) {
+if (in_array(PV_CONSUEL_ENTRY, array('index','list','blank','library','preview','stats'), true)) {
 	return;
 }
 $object = new Consuel($db);

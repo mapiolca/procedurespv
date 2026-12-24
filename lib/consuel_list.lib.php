@@ -7,6 +7,30 @@ function pvConsuelStatsInList(string $version = DOL_VERSION): bool
 	return (int) $version >= 24;
 }
 
+/** Count only the rows already authorised by pvConsuelRows, before pagination. */
+function pvConsuelCounts(array $rows): array
+{
+	$status = array_fill_keys(array_keys(Consuel::LABELS), 0);
+	$model = array_fill_keys(array_keys(PvConsuelForm::MODELS), 0);
+	$matrix = array_fill_keys(array_keys($status), $model);
+	foreach ($rows as [$item]) {
+		$status[$item->status]++;
+		$model[$item->form_code]++;
+		$matrix[$item->status][$item->form_code]++;
+	}
+	return array('status'=>$status, 'model'=>$model, 'matrix'=>$matrix);
+}
+
+/** Open the native list with the same criteria, including draft status 0. */
+function pvConsuelCountLink(string $listUrl, int $count, ?int $status = null, ?string $model = null): string
+{
+	if (!$count) {
+		return '<span class="opacitymedium">0</span>';
+	}
+	$query = http_build_query(array('search_status'=>$status, 'search_model'=>$model));
+	return '<a href="'.dol_escape_htmltag($listUrl.($query ? '?'.$query : '')).'">'.$count.'</a>';
+}
+
 function pvConsuelListButtons(string $root, string $query, bool $stats, bool $write, string $version = DOL_VERSION): string
 {
 	global $langs;

@@ -2,6 +2,14 @@
 
 Version **1.0.0** de la branche `feat/consuel-projet`. Dans **Centrales → Consuel**, choisir **Nouveau consuel**, puis le modèle. Le raccourci **Projets → Dossiers Consuel** ouvre la même liste. Ce choix crée un brouillon privé numéroté sans projet, centrale, pièce jointe ni réponse. La liste permet de rechercher par référence, projet, modèle, client ou commune et de filtrer par état, formulaire et année de création. Les statistiques reprennent les mêmes droits et permettent d’ouvrir les listes filtrées. Le technicien relit le dossier et conserve la responsabilité du cas et des valeurs renseignées. Le module ne signe rien automatiquement, ne délivre aucun visa et ne transmet rien au Consuel.
 
+## Accueil Consuel
+
+Dans le menu gauche de **Centrales**, cliquer sur **Consuel** pour voir la répartition des dossiers par état et par formulaire. Les graphiques et le tableau comptent les dossiers accessibles de l’entité active, toutes dates confondues. Un brouillon privé reste visible uniquement par son auteur habilité.
+
+Cliquer sur un nombre dans le tableau pour ouvrir la liste filtrée par état, formulaire ou les deux. Le total général ouvre la liste complète. Les dernières créations donnent accès aux fiches, aux projets et aux documents autorisés. Leur nombre suit le réglage Dolibarr `MAIN_SIZE_SHORTLIST_LIMIT` de l’utilisateur ou de l’entité.
+
+Après mise à jour, recharger **Procédures PV** dans la configuration des modules pour que Dolibarr enregistre la nouvelle destination du menu. **Liste des consuels** et le raccourci **Projets → Dossiers Consuel** conservent leur accès direct à la liste.
+
 ## Filtrer et trier les consuels
 
 Saisir les critères au-dessus des en-têtes puis cliquer sur la loupe. La croix efface les critères. Le filtre **Projet** recherche la référence et le titre du projet. Le filtre **Date création** permet de choisir une année. Le sélecteur de colonnes de Dolibarr permet aussi d’afficher **Client** et **Commune du chantier** et mémorise le choix par utilisateur.
