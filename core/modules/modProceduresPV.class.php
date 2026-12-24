@@ -103,7 +103,16 @@ class modProceduresPV extends DolibarrModules
 			return -1;
 		}
 		$this->db->free($columns);
+		$table = MAIN_DB_PREFIX.'pvproc_consuel';
+		$columns = $this->db->query("SHOW COLUMNS FROM ".$table." LIKE 'model_pdf'");
+		if (!$columns || (!$this->db->fetch_object($columns) && !$this->db->query('ALTER TABLE '.$table.' ADD model_pdf varchar(255) DEFAULT NULL'))) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
+		$this->db->free($columns);
+		require_once __DIR__.'/../../lib/consuel_models.lib.php';
 		try {
+			pvInstallConsuelModels($this->db, (int) $conf->entity);
 			(new Consuel($this->db))->migrateDrafts((int) $conf->entity);
 			PvConsuelLifecycle::install($this->db, (int) $conf->entity);
 		} catch (Throwable $e) {

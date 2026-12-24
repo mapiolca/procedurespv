@@ -114,7 +114,9 @@ try {
 			$roles[$pid] = $saved['roles'][$pid] ?? $line['family'];
 		}
 		$ready = true;
-		$canDownload = (!$saved['id'] || Consuel::editable($dossier->status)) && $export && $availability['PVZip'] && $availability['PVEngine'] && $availability[$model];
+		require_once __DIR__.'/../core/modules/procedurespv/modules_consuel.php';
+		$enabledModels = ModelePDFConsuel::enabled($db);
+		$canDownload = isset($enabledModels[$model], $enabledModels['diagram']) && (!$saved['id'] || Consuel::editable($dossier->status)) && $export && $availability['PVZip'] && $availability['PVEngine'] && $availability[$model];
 		if ($posted) {
 			if (GETPOSTINT('entitycheck', 2) !== (int) $conf->entity || GETPOSTINT('revision', 2) !== $saved['revision'] || !GETPOSTISSET('complete')) {
 				$ready = false;
@@ -159,9 +161,10 @@ try {
 			if (!$canDownload) {
 				accessforbidden();
 			}
-			require_once __DIR__.'/../core/modules/procedurespv/doc/pdf_pvconsuel.modules.php';
-			$pdf = new pdf_pvconsuel();
-			$bytes = $pdf->archive($object, $source, $model, $values, $roles, $selected, $langs);
+			require_once __DIR__.'/../class/pvconsuelpdf.class.php';
+			require_once __DIR__.'/../class/pvconsuelrenderer.class.php';
+			$files = PvConsuelPdf::generate($object, $source, $model, $values, $roles, $langs);
+			$bytes = (new PvConsuelRenderer())->archive($source, $model, $values, $selected, $files);
 			header('Content-Type: application/zip');
 			header('Cache-Control: private, no-store');
 			header('X-Content-Type-Options: nosniff');

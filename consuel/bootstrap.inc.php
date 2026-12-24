@@ -22,7 +22,6 @@ if (in_array(PV_CONSUEL_ENTRY, array('list','blank','library','preview','stats')
 	return;
 }
 $object = new Consuel($db);
-$project = new Project($db);
 $id = GETPOSTINT('id');
 if ($id <= 0 || $object->fetch($id) <= 0) {
 	accessforbidden();
@@ -42,7 +41,9 @@ if (!$object->fk_project) {
 	$worksheet = $root.'blank.php?id='.$id;
 	return;
 }
-if ($project->fetch($object->fk_project) <= 0 || !Consuel::allowed($project, $user)) {
+try {
+	[$project, $source, $plants] = PvConsuelSources::forDossier($object, $user);
+} catch (Throwable $e) {
 	accessforbidden();
 }
 restrictedArea($user, 'projet', $object->fk_project, 'projet&project');
@@ -50,13 +51,3 @@ $object->socid = (int) $project->socid;
 $worksheet = pvConsuelWorksheetUrl($object);
 $draft = new PvConsuelDraft($db, $project, $object->fk_plant, $object->form_code);
 $saved = $draft->load();
-try {
-	$source = new PvConsuelSources($db, $project, $user);
-	$plants = $source->plants($project, $user);
-	if ($object->fk_plant) {
-		$source->loadPlant($project, $user, $object->fk_plant);
-	}
-	$source->loadCommercial($project, $user, $object->fk_plant, count($plants) > 1);
-} catch (Throwable $e) {
-	accessforbidden();
-}

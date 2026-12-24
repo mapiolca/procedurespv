@@ -19,6 +19,7 @@ class Consuel extends CommonObject
 	public $fk_project;
 	public $fk_plant;
 	public $form_code;
+	public $generatedFile = '';
 	public $revision;
 	public $date_creation;
 	public $fk_user_creat;
@@ -75,6 +76,33 @@ class Consuel extends CommonObject
 		}
 		return empty($project->socid) || ($actor->hasRight('societe','lire')
 			&& restrictedArea($actor, 'societe', (int) $project->socid, '&societe', '', 'fk_soc', 'rowid', 0, 1) > 0);
+	}
+
+	/** Native numbering is requested only on the first successful validation. */
+	public function getNextNumRef()
+	{
+		require_once __DIR__.'/../core/modules/procedurespv/modules_consuel.php';
+		$selected = getDolGlobalString(ModeleNumRefConsuel::ADDON, ModeleNumRefConsuel::STANDARD);
+		$model = ModeleNumRefConsuel::models()[$selected] ?? null;
+		$number = $model ? $model->getNextValue($this) : 0;
+		if (!$number) {
+			$this->error = 'PVNumberError';
+			return -1;
+		}
+		return $number;
+	}
+
+	public function generateDocument($modele, $outputlangs, $hidedetails = 0, $hidedesc = 0, $hideref = 0, $moreparams = null)
+	{
+		require_once __DIR__.'/../core/modules/procedurespv/modules_consuel.php';
+		$this->generatedFile = '';
+		$models = ModelePDFConsuel::availableFor($this->db, $this);
+		$modele = $modele ?: ModelePDFConsuel::preferred($this, $models);
+		if (!isset($models[$modele])) {
+			$this->error = $outputlangs->trans('PVModelDisabled');
+			return -1;
+		}
+		return $this->commonGenerateDocument('core/modules/procedurespv/doc/', $modele, $outputlangs, $hidedetails, $hidedesc, $hideref, $moreparams);
 	}
 
 	/** Stable storage key for attachments, including those added before validation. */
@@ -155,7 +183,7 @@ class Consuel extends CommonObject
 	public function fetch($id, $ref = null): int
 	{
 		global $conf;
-		$sql = 'SELECT c.rowid, c.entity, c.ref, c.status, c.fk_user_creat, c.date_creation, f.fk_project, f.fk_plant, f.form_code, f.revision'
+		$sql = 'SELECT c.*, f.fk_project, f.fk_plant, f.form_code, f.revision'
 			.' FROM '.MAIN_DB_PREFIX.'pvproc_consuel c INNER JOIN '.MAIN_DB_PREFIX.'pvproc_project_form f ON f.rowid=c.rowid AND f.entity=c.entity'
 			.' WHERE c.entity='.((int) $conf->entity).' AND '.($id ? 'c.rowid='.((int) $id) : "c.ref='".$this->db->escape((string) $ref)."'");
 		$res = $this->db->query($sql);
@@ -177,6 +205,7 @@ class Consuel extends CommonObject
 		$this->id = (int) $row->rowid;
 		$this->entity = (int) $row->entity;
 		$this->ref = $row->ref;
+		$this->model_pdf = $row->model_pdf ?? '';
 		$this->status = (int) $row->status;
 		$this->fk_user_creat = (int) $row->fk_user_creat;
 		$this->date_creation = $this->db->jdate($row->date_creation);
@@ -262,10 +291,19 @@ class Consuel extends CommonObject
 			$reference = $this->ref;
 			$versions = new PvConsuelVersion($this);
 			if (in_array($next, array(self::READY, self::CORRECTED), true)) {
-				$versions->validate($revision, $uid, $note, $row->answers, $prepared);
 				if ($reference === '(PROV'.$this->id.')') {
-					$reference = $this->documentKey();
+					// Serialize first validations in this entity before reading the native counter.
+					$lock = $db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."const WHERE name='PROCEDURESPV_CONSUEL_ADDON' AND entity=".$this->entity." FOR UPDATE");
+					if (!$lock) {
+						throw new RuntimeException('PVDatabase');
+					}
+					$db->free($lock);
+					$reference = $this->getNextNumRef();
+					if (!is_string($reference)) {
+						throw new RuntimeException('PVNumberError');
+					}
 				}
+				$versions->validate($revision, $uid, $note, $row->answers, $prepared);
 			} elseif ($next === self::SUBMITTED) {
 				$versions->deposit($revision, $uid);
 			}

@@ -27,7 +27,12 @@ if ($write) {
 if ($export && !$locked) {
 	print '<div class="pvtools">';
 	print '<button class="button" id="pvjson" type="button">'.$langs->trans('PVExportJSON').'</button>';
-	if ($availability['PVEngine'] && $availability[$model]) {
+	require_once __DIR__.'/../core/modules/procedurespv/modules_consuel.php';
+	$enabledModels = ModelePDFConsuel::enabled($db);
+	if (!isset($enabledModels[$model]) || (!$blankMode && !isset($enabledModels['diagram']))) {
+		print '<span class="warning">'.$langs->trans('PVModelDisabled').'</span>';
+	}
+	if (isset($enabledModels[$model]) && $availability['PVEngine'] && $availability[$model]) {
 		print '<button type="button" class="button" id="pvtoggle" aria-expanded="false">'.$langs->trans('PVPreview').'</button>';
 		print '<button type="button" class="button" id="pvpdf">'.$langs->trans('PVExportPDF').'</button>';
 		if ($write && extension_loaded('gd')) {

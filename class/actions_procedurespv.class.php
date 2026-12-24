@@ -45,7 +45,7 @@ class ActionsProceduresPV
 			|| (int) $parameters['entity'] !== (int) $conf->entity || !empty($actor->socid)
 			|| !$actor->hasRight('procedurespv','consuel','read') || !$actor->hasRight('procedurespv','consuel','export')
 			|| (!$actor->hasRight('projet','lire') && !$actor->hasRight('projet','all','lire'))
-			|| !preg_match('~/CSL-([0-9]+)/[A-Za-z0-9_-]+\.pdf$~D', $file, $ref)
+			|| !preg_match('~/CSL-([0-9]+)/[A-Za-z0-9_.-]+\.pdf$~D', $file, $ref)
 			|| $item->fetch((int) $ref[1]) <= 0) {
 			return 1;
 		}
@@ -53,7 +53,18 @@ class ActionsProceduresPV
 			if ($file !== pvConsuelAttachmentDir($item).'/'.basename($file) || !is_file($file) || is_link($file)) {
 				return 1;
 			}
-			if ($item->fk_project) {
+			// Manual uploads never contain a second dot. Native PDFs must match an accessible archive.
+			if (substr_count(basename($file), '.') > 1) {
+				if (!$item->fk_project || !preg_match('/^'.preg_quote(dol_sanitizeFileName($item->ref), '/').'-V([1-9][0-9]*)\.(form|diagram)\.pdf$/D', basename($file), $match)) {
+					return 1;
+				}
+				[, $source] = PvConsuelSources::forDossier($item, $actor);
+				$snapshot = (new PvConsuelVersion($item))->snapshot((int) $match[1]);
+				if (array_diff($snapshot['products'], array_keys($source->products)) || array_diff($snapshot['commercial'], array_keys($source->commercial))
+					|| !hash_equals($snapshot['hashes'][$match[2]], (string) hash_file('sha256', $file))) {
+					return 1;
+				}
+			} elseif ($item->fk_project) {
 				$project = new Project($db);
 				if ($project->fetch($item->fk_project) <= 0 || !Consuel::allowed($project, $actor)
 					|| ($item->fk_plant && !isset(PvConsuelSources::visiblePlants($db, $project, $actor)[$item->fk_plant]))) {

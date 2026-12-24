@@ -19,8 +19,15 @@ if ($view === 'documents' && $write) {
 	$formfile->form_attach_new_file($card.'&view=documents', $langs->trans('PVAttachPDF'), 0, 0, 1, 50, $object, '', 0, '', 0, 'formuserfile', '.pdf', '', 0, 0, 1);
 }
 if ($export) {
-	print $formfile->showdocuments('procedurespv:consuel', $subdir, $dir, $card, 1, 0, 'form', 0, 1, 0, 0, 0, '',
-		$langs->trans('PVDocuments'), $langs->trans('Download'), '', '', $object);
+	require_once __DIR__.'/../../core/modules/procedurespv/modules_consuel.php';
+	$models = ModelePDFConsuel::availableFor($db, $object);
+	$selected = ModelePDFConsuel::preferred($object, $models);
+	$target = $card.($view === 'documents' ? '&view=documents' : '');
+	print $formfile->showdocuments('procedurespv:consuel', $subdir, $dir, $target, (int) (bool) $models, 0, $selected, 0, 1, 0, 0, 0, '',
+		$langs->trans('PVDocuments'), $langs->trans('Generate'), '', '', $object);
+	if (!$models) {
+		print '<p class="warning">'.$langs->trans('PVModelDisabled').'</p>';
+	}
 } else {
 	print load_fiche_titre($langs->trans('PVDocuments'));
 	print '<p class="opacitymedium">'.$langs->trans('PVExportRequired').'</p>';

@@ -30,7 +30,7 @@ if (GETPOSTISSET('postal')) {
 if (!$user->hasRight('procedurespv','consuel','export') || !GETPOSTISSET('complete')) {
 	accessforbidden();
 }
-require_once __DIR__.'/../core/modules/procedurespv/doc/pdf_pvconsuel.modules.php';
+require_once __DIR__.'/../core/modules/procedurespv/modules_consuel.php';
 try {
 	$model = GETPOST('model','aZ09',2);
 	$answers = pvConsuelPosted($model);
@@ -64,7 +64,11 @@ try {
 		}
 		$marks['date'] = $parts[3].'/'.$parts[2].'/'.$parts[1];
 	}
-	$bytes = (new pdf_pvconsuel())->technical($model, $answers, $langs, $marks);
+	$enabled = ModelePDFConsuel::enabled($db);
+	if (!isset($enabled[$model])) {
+		throw new RuntimeException('PVModelDisabled');
+	}
+	$bytes = ModelePDFConsuel::model($db, $enabled[$model])->render($model, $answers, $langs, null, null, array(), $marks);
 	header('Content-Type: application/pdf');
 	header('Content-Disposition: inline; filename="Consuel-'.$model.'.pdf"');
 	echo $bytes;
@@ -73,6 +77,6 @@ try {
 	header('Content-Type: text/plain; charset=UTF-8');
 	$key = $e->getMessage();
 	echo $e instanceof LengthException ? $langs->transnoentities('PVTooLong', $langs->transnoentities('PVQ'.$key))
-		: $langs->transnoentities(in_array($key, array('PVInvalid','PVExceptionError','PVRequired','PVMarkError','PVTemplateError'), true) ? $key : 'PVFailure');
+		: $langs->transnoentities(in_array($key, array('PVInvalid','PVExceptionError','PVRequired','PVMarkError','PVTemplateError','PVModelDisabled'), true) ? $key : 'PVFailure');
 }
 exit;

@@ -59,14 +59,16 @@ final class PvConsuelVersion
 		foreach ($source->products as $pid=>$line) {
 			$roles[$pid] ??= $line['family'];
 		}
+		PvConsuelPdf::requireModels($this->db, $item->form_code, 'zip');
 		$files = PvConsuelPdf::read($this->db, $item, $source);
 		if (empty($files['technical']) || empty($files['diagram'])) {
 			$files = PvConsuelPdf::generate($project, $source, $item->form_code, $values, $roles, $langs);
 		}
-		if (!$files['technical'] || !class_exists('ZipArchive')) {
+		if (empty($files['technical']) || empty($files['diagram']) || !class_exists('ZipArchive')) {
 			throw new RuntimeException('PVSetupNeeded');
 		}
-		$archive = (new pdf_pvconsuel())->archive($project, $source, $item->form_code, $values, $roles, $saved['files'], $langs, $files);
+		require_once __DIR__.'/pvconsuelrenderer.class.php';
+		$archive = (new PvConsuelRenderer())->archive($source, $item->form_code, $values, $saved['files'], $files);
 		$documents = array('form'=>$files['technical'], 'diagram'=>$files['diagram'], 'zip'=>$archive);
 		if ($proof) {
 			$documents['proof'] = $proof['bytes'];

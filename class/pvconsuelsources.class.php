@@ -23,6 +23,23 @@ final class PvConsuelSources
 	public string $inventorySource = '';
 	public array $commercial = array();
 
+	/** Build the same project and sales scope for the card, native generator and ECM. */
+	public static function forDossier(Consuel $item, User $actor): array
+	{
+		$db = $item->db;
+		$project = new Project($db);
+		if ($project->fetch($item->fk_project) <= 0 || !Consuel::allowed($project, $actor)) {
+			throw new RuntimeException('PVAccess');
+		}
+		$source = new self($db, $project, $actor);
+		$plants = $source->plants($project, $actor);
+		if ($item->fk_plant) {
+			$source->loadPlant($project, $actor, $item->fk_plant);
+		}
+		$source->loadCommercial($project, $actor, $item->fk_plant, count($plants) > 1);
+		return array($project, $source, $plants);
+	}
+
 	/** @param DoliDB $db */
 	public function __construct($db, Project $project, User $user)
 	{
@@ -40,6 +57,9 @@ final class PvConsuelSources
 			$soc = $project->thirdparty;
 			$this->values += array('client'=>(string) $soc->name, 'email'=>(string) $soc->email, 'telephone'=>(string) $soc->phone,
 				'adresse'=>str_replace(array("\r","\n"), ' ', (string) $soc->address),'code_postal'=>(string) $soc->zip,'commune'=>(string) $soc->town);
+		}
+		if (empty($project->id)) {
+			return; // A specimen has no project data, sales documents or certificates.
 		}
 		$this->attachments($project, $user);
 		if ($user->hasRight('lmdbattestationslegales','read') && $user->hasRight('lmdbattestationslegales','legalattestation','export')

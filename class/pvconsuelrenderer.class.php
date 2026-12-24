@@ -6,7 +6,7 @@
 require_once DOL_DOCUMENT_ROOT.'/core/lib/pdf.lib.php';
 
 /** Internal working documents. No signature, certificate or submission is generated. */
-final class pdf_pvconsuel
+final class PvConsuelRenderer
 {
 	/** @param array<string,string> $answers */
 	public function technical(string $code, array $answers, Translate $langs, array $marks = array()): string
@@ -158,10 +158,9 @@ final class pdf_pvconsuel
 
 	/**
 	 * @param array<string,string> $answers
-	 * @param array<int,string> $families
 	 * @param list<string> $selected
 	 */
-	public function archive(Project $project, PvConsuelSources $src, string $code, array $answers, array $families, array $selected, Translate $langs, array $files = array()): string
+	public function archive(PvConsuelSources $src, string $code, array $answers, array $selected, array $files): string
 	{
 		$answers = PvConsuelForm::validate($code, $answers);
 		PvConsuelForm::checkComplete($answers);
@@ -171,6 +170,9 @@ final class pdf_pvconsuel
 		if (!empty($answers['cas_raccordement']) && !in_array($answers['cas_raccordement'], array('cas1', 'cas2'), true)) {
 			throw new RuntimeException('PVInvalid');
 		}
+		if (empty($files['technical']) || empty($files['diagram'])) {
+			throw new RuntimeException('PVSetupNeeded');
+		}
 		$path = tempnam(PvConsuelForm::directory(), 'pv-');
 		if (!$path || dirname((string) realpath($path)) !== realpath(PvConsuelForm::directory())) {
 			throw new RuntimeException('PVDirectory');
@@ -179,8 +181,8 @@ final class pdf_pvconsuel
 		$open = false;
 		try {
 			$open = $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true;
-			if (!$open || !$zip->addFromString('01-'.str_replace(' ', '', PvConsuelForm::MODELS[$code]).'.pdf', $files['technical'] ?? $this->technical($code, $answers, $langs))
-				|| !$zip->addFromString((empty($answers['cas_raccordement']) ? '02-Controle.pdf' : '02-Schema.pdf'), $files['diagram'] ?? $this->diagram($project, $src, $code, $answers, $families, $langs))) {
+			if (!$open || !$zip->addFromString('01-'.str_replace(' ', '', PvConsuelForm::MODELS[$code]).'.pdf', $files['technical'])
+				|| !$zip->addFromString((empty($answers['cas_raccordement']) ? '02-Controle.pdf' : '02-Schema.pdf'), $files['diagram'])) {
 				throw new RuntimeException('PVZipError');
 			}
 			$total = 0;

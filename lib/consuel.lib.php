@@ -70,7 +70,16 @@ function pvConsuelFiles(Consuel $item): string
 	}
 	$url = dol_buildpath('/procedurespv/consuel/file.php', 1).'?id='.$item->id.'&amp;kind=';
 	$links = array();
+	$draft = Consuel::editable($item->status) || $item->status === Consuel::ABANDONED;
+	if ($draft) {
+		require_once __DIR__.'/../core/modules/procedurespv/modules_consuel.php';
+		static $byEntity = array();
+		$active = $byEntity[$item->entity] ??= ModelePDFConsuel::enabled($item->db);
+	}
 	foreach (array('form'=>PvConsuelForm::MODELS[$item->form_code].' PDF','diagram'=>$langs->trans('PVDiagramLink'),'zip'=>'ZIP') as $kind=>$title) {
+		if ($draft && (($kind !== 'diagram' && !isset($active[$item->form_code])) || ($kind !== 'form' && !isset($active['diagram'])))) {
+			continue;
+		}
 		$links[] = '<a href="'.$url.$kind.'">'.$title.'</a>';
 	}
 	return implode(' &nbsp;·&nbsp; ', $links);

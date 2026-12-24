@@ -3,9 +3,10 @@
 if (PHP_SAPI !== 'cli') {
 	exit;
 }
+define('DOL_DOCUMENT_ROOT', __DIR__.'/fixture');
 abstract class CommonObject
 {
-	public $db, $id, $ref, $status, $socid, $context = array();
+	public $db, $id, $ref, $status, $socid, $error, $model_pdf, $context = array();
 	public function call_trigger($code, $actor)
 	{
 		return $this->db->pdo->exec("INSERT INTO eventlog VALUES (".$this->id.",'".$code."',".$actor->id.")");
@@ -24,6 +25,7 @@ abstract class CommonObject
 	}
 }
 $langs = new class {
+	public function trans($name) { return $name; }
 	public function transnoentities($name, $reference) { return $name.' '.$reference; }
 };
 require_once __DIR__.'/../class/pvconsuelform.class.php';
@@ -150,6 +152,7 @@ final class MemoryDB
 }
 
 $db = new MemoryDB();
+$db->pdo->exec('CREATE TABLE erp_const (rowid INTEGER PRIMARY KEY, entity INTEGER, name TEXT, value TEXT, type TEXT, visible INTEGER, UNIQUE(entity,name))');
 $conf = (object) array('entity'=>1);
 $p = new Project();
 $u = new User();
@@ -229,6 +232,41 @@ $prepared = static function (int $revision, bool $proof = false): array {
 		'products'=>array(7), 'commercial'=>array('propal-5'), 'files'=>array('datasheet'));
 };
 $archive = new PvConsuelVersion($item);
+require_once __DIR__.'/../core/modules/procedurespv/modules_consuel.php';
+$numbers = ModeleNumRefConsuel::models();
+verify($item->getNextNumRef() === 'CSL-000001' && $numberCall === array('CSL-{000000}','pvproc_consuel','ref','next',false,1), 'entity-specific native reference');
+$settings = array(ModeleNumRefConsuel::ADDON=>'mod_consuel_advanced', mod_consuel_advanced::MASK=>'PV{yy}{mm}-{0000@99}');
+$nextNumber = 'PV2601-0021';
+verify($item->getNextNumRef() === $nextNumber && $numberCall[0] === $settings[mod_consuel_advanced::MASK], 'configured numbering mask');
+foreach (array('bad','PV{0}', '../{0000}', 'PV-{0000}-{0000}', 'PV-{0000@17}', 'PV{yyyy}-{0000@99}') as $invalid) {
+	verify(!$numbers['mod_consuel_advanced']->nextForMask($item, $invalid), 'invalid mask');
+}
+$nextNumber = 'ErrorBadMask';
+rejects(fn()=>$item->transition($p,$u,4,Consuel::READY,'',$prepared(4)), 'PVNumberError');
+verify(!$archive->versions() && $item->ref === '(PROV1)', 'numbering failure leaves a draft');
+$settings = array(ModeleNumRefConsuel::ADDON=>'../unexpected');
+verify($item->getNextNumRef() === -1, 'unknown numbering module refused');
+$settings = array();
+unset($nextNumber);
+$pdfModels = array_flip(ModelePDFConsuel::MODELS);
+$available = ModelePDFConsuel::availableFor($db, $item);
+verify(array_keys($available) === array('sc144c22_consuel','schema_consuel'), 'active PDF list follows worksheet');
+$settings[ModelePDFConsuel::ADDON] = 'sc144a5_consuel';
+verify(ModelePDFConsuel::preferred($item, $available) === 'sc144c22_consuel', 'incompatible default ignored');
+$settings[ModelePDFConsuel::ADDON] = 'schema_consuel';
+verify(ModelePDFConsuel::preferred($item, $available) === 'schema_consuel', 'entity default');
+$item->model_pdf = 'sc144c22_consuel';
+verify(ModelePDFConsuel::preferred($item, $available) === 'sc144c22_consuel', 'document choice takes precedence');
+unset($pdfModels['sc144c22_consuel']);
+verify(array_keys(ModelePDFConsuel::availableFor($db,$item)) === array('schema_consuel'), 'disabled form unavailable');
+require_once __DIR__.'/../class/pvconsuelpdf.class.php';
+rejects(fn()=>PvConsuelPdf::requireModels($db,'c22','zip'), 'PVModelDisabled');
+rejects(fn()=>ModelePDFConsuel::model($db,'../unknown'), 'PVInvalid');
+foreach (ModelePDFConsuel::MODELS as $code=>$name) {
+	$model = ModelePDFConsuel::model($db, $name);
+	verify($model instanceof CommonDocGenerator && $model->type === 'pdf' && $model::CODE === $code && $model->name === $name, 'load PDF generator');
+}
+$settings = array();
 rejects(fn()=>$item->transition($p,$u,4,Consuel::READY), 'PVVersionError');
 rejects(fn()=>$item->transition($p,$u,4,Consuel::READY, '', $prepared(3)), 'PVVersionError');
 $db->fail = true;
@@ -276,7 +314,6 @@ $item->migrateDrafts(1);
 $item->migrateDrafts(1);
 verify($item->fetch(3) === 1 && $item->fk_plant === 8 && (int) $db->pdo->query("SELECT COUNT(*) FROM erp_element_element WHERE fk_target=3")->fetchColumn() === 2, 'idempotent draft migration and plant link');
 // Automatic Agenda preferences are scoped by entity. Dictionary entries are global.
-$db->pdo->exec('CREATE TABLE erp_const (rowid INTEGER PRIMARY KEY, entity INTEGER, name TEXT, value TEXT, type TEXT, visible INTEGER, UNIQUE(entity,name))');
 $db->pdo->exec('CREATE TABLE erp_c_action_trigger (code TEXT UNIQUE, elementtype TEXT, label TEXT, description TEXT, rang INTEGER)');
 $db->pdo->exec('CREATE TABLE erp_c_type_contact (rowid INTEGER PRIMARY KEY, element TEXT, source TEXT, code TEXT, libelle TEXT, active INTEGER, module TEXT, position INTEGER, UNIQUE(element,source,code))');
 $db->pdo->exec('CREATE TABLE erp_element_contact (element_id INTEGER, fk_c_type_contact INTEGER, fk_socpeople INTEGER, datecreate TEXT, statut INTEGER, UNIQUE(element_id,fk_c_type_contact,fk_socpeople))');

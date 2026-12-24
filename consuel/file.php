@@ -21,6 +21,9 @@ try {
 			$version = (int) array_key_first($versions);
 		}
 	}
+	if (!$version) {
+		PvConsuelPdf::requireModels($db, $object->form_code, $kind);
+	}
 	if ($version) {
 		if (!isset($versions[$version])) {
 			accessforbidden();
@@ -30,14 +33,14 @@ try {
 			$extension = pathinfo($versions[$version]->proof_name, PATHINFO_EXTENSION);
 		}
 	} elseif (!$project) {
-		$bytes = (new pdf_pvconsuel())->technical($object->form_code, $values, $langs);
+		$bytes = ModelePDFConsuel::model($db, ModelePDFConsuel::MODELS[$object->form_code])->render($object->form_code, $values, $langs);
 	} else {
 		$roles = $saved['roles'];
 		foreach ($source->products as $pid=>$line) {
 			$roles[$pid] ??= $line['family'];
 		}
 		$files = PvConsuelPdf::read($db, $object, $source);
-		if (!$files || ($kind !== 'diagram' && !$files['technical'])) {
+		if (!$files || ($kind !== 'diagram' && !$files['technical']) || ($kind !== 'form' && !$files['diagram'])) {
 			$files = PvConsuelPdf::generate($project, $source, $object->form_code, $values, $roles, $langs);
 		}
 		if ($kind !== 'diagram' && !$files['technical']) {
@@ -47,7 +50,8 @@ try {
 			if (array_diff($saved['files'], array_keys($source->files))) {
 				throw new RuntimeException('PVProtected');
 			}
-			$bytes = (new pdf_pvconsuel())->archive($project, $source, $object->form_code, $values, $roles, $saved['files'], $langs, $files);
+			require_once __DIR__.'/../class/pvconsuelrenderer.class.php';
+			$bytes = (new PvConsuelRenderer())->archive($source, $object->form_code, $values, $saved['files'], $files);
 		} else {
 			$bytes = $files[$kind === 'form' ? 'technical' : 'diagram'];
 		}
@@ -62,14 +66,14 @@ try {
 		accessforbidden();
 	}
 	header('Content-Type: '.$types[$extension]);
-	header('Content-Disposition: attachment; filename="'.$object->ref.($version ? '-V'.$version : '').'-'.$kind.'.'.$extension.'"');
+	header('Content-Disposition: attachment; filename="'.dol_sanitizeFileName($object->ref).($version ? '-V'.$version : '').'-'.$kind.'.'.$extension.'"');
 	echo $bytes;
 } catch (Throwable $e) {
 	$msg = $e->getMessage();
 	if ($msg === 'PVAccess') {
 		accessforbidden();
 	}
-	setEventMessages($langs->trans(in_array($msg, array('PVConflict','PVRequired','PVSetupNeeded','PVVersionError','PVProtected','PVSize','PVZipError'), true) ? $msg : 'PVFailure'), null, 'errors');
+	setEventMessages($langs->trans(in_array($msg, array('PVConflict','PVRequired','PVSetupNeeded','PVVersionError','PVModelDisabled','PVProtected','PVSize','PVZipError'), true) ? $msg : 'PVFailure'), null, 'errors');
 	header('Location: '.$card);
 }
 exit;

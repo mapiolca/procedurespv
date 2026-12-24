@@ -36,11 +36,31 @@ if ($action === 'builddoc' || GETPOSTISSET('sendit')) {
 		accessforbidden();
 	}
 	if ($action === 'builddoc') {
-		$kind = GETPOST('model', 'aZ09', 2);
-		if (!$user->hasRight('procedurespv','consuel','export') || !in_array($kind, $project ? array('form','diagram','zip') : array('form'), true)) {
+		require_once __DIR__.'/../core/modules/procedurespv/modules_consuel.php';
+		$model = GETPOST('model', 'aZ09', 2);
+		if (!$export || !isset(ModelePDFConsuel::availableFor($db, $object)[$model])) {
 			accessforbidden();
 		}
-		header('Location: '.$root.'file.php?id='.$id.'&kind='.$kind);
+		$previous = $object->model_pdf;
+		if ($object->generateDocument($model, $langs) <= 0 || !$object->generatedFile) {
+			setEventMessages($object->error ?: $langs->trans('PVGenerationError'), null, 'errors');
+		} else {
+			if ($write && $previous !== $model && $object->setDocModel($user, $model) <= 0) {
+				setEventMessages($langs->trans('PVSetupError'), null, 'warnings');
+			}
+			$file = $object->generatedFile;
+			if (basename(dirname($file)) === 'temp') {
+				header('Content-Type: application/pdf');
+				header('Cache-Control: private, no-store');
+				header('X-Content-Type-Options: nosniff');
+				header('Content-Disposition: attachment; filename="'.dol_sanitizeFileName($object->ref).'-'.$model.'.pdf"');
+				readfile($file);
+				unlink($file);
+				exit;
+			}
+			setEventMessages($langs->trans('FileGenerated', basename($file)), null, 'mesgs');
+		}
+		header('Location: '.$card.($view === 'documents' ? '&view=documents' : ''));
 		exit;
 	}
 	if (!$write || $view !== 'documents' || !getDolGlobalString('MAIN_UPLOAD_DOC')) {
@@ -88,7 +108,7 @@ if ($action !== '') {
 	} catch (Throwable $e) {
 		$msg = $e->getMessage();
 		$keys = array('PVInvalid','PVConflict','PVRequired','PVProtected','PVDatabase','PVVersionRequired','PVVersionError',
-			'PVReasonRequired','PVProofError','PVSetupNeeded','PVSize','PVZipError','PVTemplateError');
+			'PVReasonRequired','PVProofError','PVModelDisabled','PVNumberError','PVSetupNeeded','PVSize','PVZipError','PVTemplateError');
 		setEventMessages($langs->trans(in_array($msg, $keys, true) ? $msg : 'PVFailure'), null, 'errors');
 		if ($action === 'finishcorrection') {
 			$redirect .= '&popup=finishcorrection';

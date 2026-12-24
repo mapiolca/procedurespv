@@ -2,6 +2,7 @@
 
 ## 1.0.0 — Recette Consuel
 
+- Configuration des deux modèles de numérotation et de quatre modèles PDF dans Dolibarr. Choix par entité et par fiche, spécimens et indexation des copies validées dans la GED.
 - Références provisoires et boutons successifs de validation, modification, dépôt, correction et clôture. Archivage de chaque version validée avec PDF, ZIP, motif, justificatif et intervenants.
 - Menu Consuel de PowerPlantPV, liste filtrable et statistiques par état, année et modèle.
 - Fiche Dolibarr avec bandeau, six onglets, pièces jointes PDF et blocs natifs Documents et derniers événements.
