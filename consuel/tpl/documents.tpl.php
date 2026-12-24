@@ -14,7 +14,7 @@ try {
 } catch (Throwable $e) {
 	// No file area yet. Generated documents remain available through the protected route.
 }
-$subdir = 'consuel-'.$object->entity.'/'.$object->ref;
+$subdir = 'consuel-'.$object->entity.'/'.$object->documentKey();
 if ($view === 'documents' && $write) {
 	$formfile->form_attach_new_file($card.'&view=documents', $langs->trans('PVAttachPDF'), 0, 0, 1, 50, $object, '', 0, '', 0, 'formuserfile', '.pdf', '', 0, 0, 1);
 }

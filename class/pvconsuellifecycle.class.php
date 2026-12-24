@@ -8,14 +8,15 @@ final class PvConsuelLifecycle
 	public const PREFIX = 'PROCEDURESPV_CONSUEL_';
 	public const TRANSITIONS = array(
 		Consuel::DRAFT=>'REOPEN', Consuel::READY=>'READY', Consuel::SUBMITTED=>'SUBMIT',
-		Consuel::CHANGES=>'CHANGES', Consuel::REFUSED=>'REFUSE', Consuel::VISA=>'VISA', Consuel::ABANDONED=>'ABANDON',
+		Consuel::CHANGES=>'CHANGES', Consuel::CORRECTED=>'CORRECTED', Consuel::REFUSED=>'REFUSE', Consuel::VISA=>'VISA', Consuel::ABANDONED=>'ABANDON',
 	);
 	private const EVENTS = array(
 		'CREATE'=>'Création du brouillon Consuel', 'LINK'=>'Rattachement du Consuel au projet',
-		'MODIFY'=>'Modification du formulaire Consuel', 'READY'=>'Constitution du dossier Consuel',
-		'SUBMIT'=>'Dépôt du Consuel', 'CHANGES'=>'Demande de corrections ou d’informations du Consuel',
+		'MODIFY'=>'Modification du formulaire Consuel', 'READY'=>'Validation du dossier Consuel',
+		'SUBMIT'=>'Dépôt du Consuel', 'CHANGES'=>'Mise en correction du Consuel',
 		'REFUSE'=>'Refus du Consuel', 'REOPEN'=>'Retour du Consuel en brouillon',
-		'VISA'=>'Visa du Consuel', 'ABANDON'=>'Abandon du Consuel',
+		'VISA'=>'Clôture du Consuel', 'ABANDON'=>'Abandon du Consuel',
+		'CORRECTED'=>'Validation de la correction du Consuel',
 	);
 	private const ROLES = array('AUTHOR'=>'Auteur', 'SUBMITTER'=>'Responsable du dépôt', 'FOLLOWUP'=>'Responsable du suivi');
 
@@ -37,8 +38,8 @@ final class PvConsuelLifecycle
 		try {
 			$rank = 4500;
 			$marker = 'PROCEDURESPV_AGENDA_INITIALIZED';
-			$existing = $run("SELECT rowid FROM ".$prefix."const WHERE entity=".$entity." AND name='".$marker."'");
-			$first = !$db->fetch_object($existing);
+			$existing = $run("SELECT rowid,value FROM ".$prefix."const WHERE entity=".$entity." AND name='".$marker."'");
+			$installed = $db->fetch_object($existing);
 			$db->free($existing);
 			foreach (self::EVENTS as $key=>$name) {
 				$code = self::PREFIX.$key;
@@ -47,15 +48,14 @@ final class PvConsuelLifecycle
 				$run("INSERT INTO ".$prefix."c_action_trigger (code,label,description,elementtype,rang)"
 					." VALUES ('".$code."','".$label."','".$label."','".$element."',".(++$rank).")"
 					." ON DUPLICATE KEY UPDATE elementtype='".$element."', label='".$label."', description='".$label."'");
-				if ($first) {
+				if (!$installed || ($key === 'CORRECTED' && (int) $installed->value < 2)) {
 					// Agenda deletes unchecked keys on some versions. Never re-enable them on reload.
 					$run("INSERT INTO ".$prefix."const (name,value,type,visible,entity) VALUES ('MAIN_AGENDA_ACTIONAUTO_".$code."','1','chaine',0,".$entity.")"
 						." ON DUPLICATE KEY UPDATE name=name");
 				}
 			}
-			if ($first) {
-				$run("INSERT INTO ".$prefix."const (name,value,type,visible,entity) VALUES ('".$marker."','1','chaine',0,".$entity.")");
-			}
+			$run("INSERT INTO ".$prefix."const (name,value,type,visible,entity) VALUES ('".$marker."','2','chaine',0,".$entity.")"
+				." ON DUPLICATE KEY UPDATE value='2'");
 			// The native link timestamp was renamed between Dolibarr 20 and 25.
 			$columns = $run("SHOW COLUMNS FROM ".$prefix."element_contact LIKE 'date_creation'");
 			$dateColumn = $db->fetch_object($columns) ? 'date_creation' : 'datecreate';
@@ -70,7 +70,7 @@ final class PvConsuelLifecycle
 				$actor = 'c.fk_user_creat';
 				$date = 'c.date_creation';
 				if ($role !== 'AUTHOR') {
-					$states = $role === 'SUBMITTER' ? '2' : '2,3,4,5,6';
+					$states = $role === 'SUBMITTER' ? '2' : '2,3,4,5,6,7';
 					$from .= ' JOIN '.$prefix.'pvproc_consuel_event e ON e.entity=c.entity AND e.fk_consuel=c.rowid'
 						.' AND e.revision=(SELECT MAX(h.revision) FROM '.$prefix.'pvproc_consuel_event h'
 						.' WHERE h.entity=c.entity AND h.fk_consuel=c.rowid AND h.status IN ('.$states.'))';
@@ -122,7 +122,7 @@ final class PvConsuelLifecycle
 		if ($event === 'SUBMIT') {
 			self::assign($item, 'SUBMITTER', (int) $actor->id);
 		}
-		if (in_array($event, array('SUBMIT','CHANGES','REFUSE','VISA','ABANDON'), true)) {
+		if (in_array($event, array('SUBMIT','CHANGES','CORRECTED','REFUSE','VISA','ABANDON'), true)) {
 			self::assign($item, 'FOLLOWUP', (int) $actor->id);
 		}
 		$item->socid = (int) ($project->socid ?? 0);

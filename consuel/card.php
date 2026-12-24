@@ -9,6 +9,27 @@ if (!in_array($view, array('history','contacts','documents','agenda'), true)) {
 	$view = 'card';
 }
 $write = !$project || Consuel::allowed($project, $user, true);
+$version = GETPOSTINT('version');
+$export = $user->hasRight('procedurespv','consuel','export');
+$actions = pvConsuelActions($object);
+$archive = $project ? new PvConsuelVersion($object) : null;
+$versions = $archive ? $archive->versions() : array();
+if ($versions && !$version && !Consuel::editable($object->status) && $object->status !== Consuel::ABANDONED) {
+	$saved['validated_version'] = (int) array_key_first($versions);
+}
+if ($version) {
+	if (!isset($versions[$version]) || $view !== 'card' || $_SERVER['REQUEST_METHOD'] !== 'GET') {
+		accessforbidden();
+	}
+	$old = $archive->snapshot($version);
+	if (array_diff($old['products'], array_keys($source->products)) || array_diff($old['commercial'], array_keys($source->commercial))) {
+		accessforbidden();
+	}
+	$saved['values'] = $old['values'];
+	$saved['revision'] = (int) $versions[$version]->revision;
+	$saved['files'] = $old['files'];
+	$write = false;
+}
 $missing = array_diff($saved['files'], array_keys($source->files ?? array()));
 if ($action === 'builddoc' || GETPOSTISSET('sendit')) {
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !currentToken() || !hash_equals(currentToken(), GETPOST('token','alpha',2))) {
@@ -34,27 +55,50 @@ if ($action === 'builddoc' || GETPOSTISSET('sendit')) {
 	header('Location: '.$card.'&view=documents');
 	exit;
 }
-if ($action === 'transition') {
-	if (!$project || !$write || $_SERVER['REQUEST_METHOD'] !== 'POST' || !currentToken() || !hash_equals(currentToken(), GETPOST('token','alpha',2))
-		|| !ctype_digit(GETPOST('next','alphanohtml',2)) || GETPOSTINT('entitycheck',2) !== $object->entity) {
+if ($action !== '') {
+	if (!$project || !$write || !isset($actions[$action]) || $_SERVER['REQUEST_METHOD'] !== 'POST'
+		|| !currentToken() || !hash_equals(currentToken(), GETPOST('token','alpha',2))
+		|| GETPOSTINT('entitycheck',2) !== $object->entity
+		|| (in_array($action, array('finishcorrection','refuse','abandon'), true) && GETPOST('confirm','aZ09',2) !== 'yes')) {
 		accessforbidden();
 	}
+	$redirect = $card;
 	try {
-		$next = GETPOSTINT('next',2);
-		if ($missing && in_array($next, array(Consuel::READY,Consuel::SUBMITTED), true)) {
+		$next = $actions[$action][0];
+		$revision = GETPOSTINT('revision',2);
+		if ($revision !== $object->revision || $revision !== $saved['revision']) {
+			throw new RuntimeException('PVConflict');
+		}
+		$note = trim(GETPOST('note','alphanohtml',2));
+		if ($next === Consuel::CORRECTED && $note === '') {
+			throw new RuntimeException('PVReasonRequired');
+		}
+		$prepared = array();
+		if (in_array($next, array(Consuel::READY,Consuel::CORRECTED), true)) {
+			$proof = $next === Consuel::CORRECTED ? pvConsuelProof($_FILES['proof'] ?? array()) : array();
+			$prepared = $archive->prepare($project, $source, $saved, $proof);
+		} elseif ($next === Consuel::SUBMITTED && $missing) {
 			throw new RuntimeException('PVProtected');
 		}
-		$object->transition($project, $user, GETPOSTINT('revision',2), $next, GETPOST('note','alphanohtml',2));
+		$object->transition($project, $user, $revision, $next, $note, $prepared);
+		if ($action === 'modify' || $action === 'correct') {
+			$redirect = $worksheet;
+		}
 		setEventMessages($langs->trans('RecordSaved'), null, 'mesgs');
 	} catch (Throwable $e) {
 		$msg = $e->getMessage();
-		setEventMessages($langs->trans(in_array($msg, array('PVInvalid','PVConflict','PVRequired','PVProtected','PVDatabase'), true) ? $msg : 'PVFailure'), null, 'errors');
+		$keys = array('PVInvalid','PVConflict','PVRequired','PVProtected','PVDatabase','PVVersionRequired','PVVersionError',
+			'PVReasonRequired','PVProofError','PVSetupNeeded','PVSize','PVZipError','PVTemplateError');
+		setEventMessages($langs->trans(in_array($msg, $keys, true) ? $msg : 'PVFailure'), null, 'errors');
+		if ($action === 'finishcorrection') {
+			$redirect .= '&popup=finishcorrection';
+		}
 	}
-	header('Location: '.$card);
+	header('Location: '.$redirect);
 	exit;
 }
-llxHeader('', $langs->trans('PVConsuel').' '.$object->ref);
-pvConsuelBanner($object, $view, $project, $saved);
+llxHeader('', $langs->trans('PVConsuel').' '.$object->ref, '', '', 0, 0, array('/procedurespv/js/consuel-card.js'));
+pvConsuelBanner($object, $view, $project, $saved, $version);
 $answers = $saved['values'];
 $case = $answers['exception_case'] ?? $answers['cas_raccordement'] ?? '';
 $address = implode(' ', array_filter(array($answers['adresse'] ?? '', $answers['code_postal'] ?? '', $answers['commune'] ?? '')));
@@ -67,6 +111,11 @@ if ($view === 'contacts') {
 } elseif ($view === 'documents') {
 	require __DIR__.'/tpl/documents.tpl.php';
 } else {
+	if ($version) {
+		$entry = $versions[$version];
+		print '<div class="info">'.img_picto('', 'fa-history', 'class="pictofixedwidth"')
+			.$langs->trans('PVReadOnlyVersion', $version, dol_print_date($db->jdate($entry->date_validation), 'dayhour')).'</div>';
+	}
 	$field = static function (string $label, string $html) use ($langs): void {
 		print '<tr><td class="titlefield">'.$langs->trans($label).'</td><td>'.($html !== '' ? $html : '<span class="opacitymedium">—</span>').'</td></tr>';
 	};
@@ -81,35 +130,31 @@ if ($view === 'contacts') {
 	$field('PVPlant', $object->fk_plant ? $plants[$object->fk_plant]->getNomUrl(1) : '');
 	$field('PVConnection', !empty($answers['raccordement']) ? $langs->trans('PVO'.$answers['raccordement']) : '');
 	$field('PVQcas_raccordement', $case ? $langs->trans('PVO'.$case) : '');
-	$field('PVWorksheet', '<a href="'.dol_escape_htmltag($worksheet).'">'.PvConsuelForm::MODELS[$object->form_code].'</a>');
+	if ($version) {
+		$field('PVCorrectionReason', dol_escape_htmltag($entry->reason));
+		$field('PVDepositedOn', $entry->date_deposit ? dol_print_date($db->jdate($entry->date_deposit), 'dayhour') : '');
+	} else {
+		$field('PVWorksheet', '<a href="'.dol_escape_htmltag($worksheet).'">'.PvConsuelForm::MODELS[$object->form_code].'</a>');
+	}
 	print '</table></div></div><div class="clearboth"></div>';
 }
 print dol_get_fiche_end();
 
 if ($view === 'card') {
-	print '<div class="tabsAction">';
-	if ($project && $write && $object->nextStatuses()) {
-		$options = array(''=>$langs->trans('PVChangeStatus'));
-		foreach ($object->nextStatuses() as $key) {
-			$options[$key] = $langs->trans(Consuel::LABELS[$key]);
+	require __DIR__.'/tpl/actions.tpl.php';
+	if ($version) {
+		require __DIR__.'/tpl/version.tpl.php';
+	} else {
+		print '<div class="fichecenter"><div class="fichehalfleft">';
+		require __DIR__.'/tpl/documents.tpl.php';
+		if ($project) {
+			require __DIR__.'/tpl/related.tpl.php';
 		}
-		print '<form method="post" class="inline-block" action="'.$card.'"><input type="hidden" name="token" value="'.newToken().'">'
-			.'<input type="hidden" name="action" value="transition"><input type="hidden" name="entitycheck" value="'.$object->entity.'">'
-			.'<input type="hidden" name="revision" value="'.$object->revision.'">'
-			.Form::selectarray('next', $options, '').' <input class="flat minwidth200" name="note" maxlength="500" placeholder="'.$langs->trans('PVNote').'">'
-			.' <button class="butAction" type="submit">'.$langs->trans('PVChangeStatus').'</button></form>';
+		print '</div><div class="fichehalfright">';
+		require __DIR__.'/tpl/agenda.tpl.php';
+		print '</div></div><div class="clearboth"></div>';
+		print '<p class="opacitymedium">'.img_info($langs->trans('PVInternal')).' '.$langs->trans($project ? 'PVInternal' : 'PVLinkHelp').'</p>';
 	}
-	$editLabel = !$project ? 'PVLinkProject' : ($write && Consuel::editable($object->status) ? 'Modify' : 'PVOpen');
-	print '<a class="butAction" href="'.dol_escape_htmltag($worksheet).'">'.$langs->trans($editLabel).'</a></div>';
-	print '<div class="fichecenter"><div class="fichehalfleft">';
-	require __DIR__.'/tpl/documents.tpl.php';
-	if ($project) {
-		require __DIR__.'/tpl/related.tpl.php';
-	}
-	print '</div><div class="fichehalfright">';
-	require __DIR__.'/tpl/agenda.tpl.php';
-	print '</div></div><div class="clearboth"></div>';
-	print '<p class="opacitymedium">'.img_info($langs->trans('PVInternal')).' '.$langs->trans($project ? 'PVInternal' : 'PVLinkHelp').'</p>';
 }
 llxFooter();
 $db->close();

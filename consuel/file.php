@@ -3,16 +3,33 @@
 define('PV_CONSUEL_ENTRY', 'file');
 require __DIR__.'/bootstrap.inc.php';
 $kind = GETPOST('kind','aZ09');
-if (!$user->hasRight('procedurespv','consuel','export') || !in_array($kind, array('form','diagram','zip'), true)) {
+$version = GETPOSTINT('version');
+if (!$user->hasRight('procedurespv','consuel','export') || !in_array($kind, $version ? array('form','diagram','zip','proof') : array('form','diagram','zip'), true)) {
 	accessforbidden();
 }
-if (!$project && $kind !== 'form') {
+if (!$project && ($version || $kind !== 'form')) {
 	accessforbidden();
 }
 require_once __DIR__.'/../class/pvconsuelpdf.class.php';
 try {
 	$values = PvConsuelForm::validate($object->form_code, $saved['values']);
-	if (!$project) {
+	$extension = $kind === 'zip' ? 'zip' : 'pdf';
+	if ($project) {
+		$archive = new PvConsuelVersion($object);
+		$versions = $archive->versions();
+		if (!$version && $versions && in_array($object->status, array(Consuel::READY, Consuel::CORRECTED, Consuel::SUBMITTED, Consuel::VISA, Consuel::REFUSED), true)) {
+			$version = (int) array_key_first($versions);
+		}
+	}
+	if ($version) {
+		if (!isset($versions[$version])) {
+			accessforbidden();
+		}
+		$bytes = $archive->download($version, $kind, array_keys($source->products), array_keys($source->commercial), array_keys($source->files));
+		if ($kind === 'proof') {
+			$extension = pathinfo($versions[$version]->proof_name, PATHINFO_EXTENSION);
+		}
+	} elseif (!$project) {
 		$bytes = (new pdf_pvconsuel())->technical($object->form_code, $values, $langs);
 	} else {
 		$roles = $saved['roles'];
@@ -40,12 +57,19 @@ try {
 	}
 	header('Cache-Control: private, no-store');
 	header('X-Content-Type-Options: nosniff');
-	header('Content-Type: application/'.($kind === 'zip' ? 'zip' : 'pdf'));
-	header('Content-Disposition: attachment; filename="'.$object->ref.'-'.$kind.'.'.($kind === 'zip' ? 'zip' : 'pdf').'"');
+	$types = array('zip'=>'application/zip','pdf'=>'application/pdf','jpeg'=>'image/jpeg','jpg'=>'image/jpeg','png'=>'image/png');
+	if (!isset($types[$extension])) {
+		accessforbidden();
+	}
+	header('Content-Type: '.$types[$extension]);
+	header('Content-Disposition: attachment; filename="'.$object->ref.($version ? '-V'.$version : '').'-'.$kind.'.'.$extension.'"');
 	echo $bytes;
 } catch (Throwable $e) {
 	$msg = $e->getMessage();
-	setEventMessages($langs->trans(in_array($msg, array('PVConflict','PVRequired','PVSetupNeeded','PVProtected','PVSize','PVZipError'), true) ? $msg : 'PVFailure'), null, 'errors');
+	if ($msg === 'PVAccess') {
+		accessforbidden();
+	}
+	setEventMessages($langs->trans(in_array($msg, array('PVConflict','PVRequired','PVSetupNeeded','PVVersionError','PVProtected','PVSize','PVZipError'), true) ? $msg : 'PVFailure'), null, 'errors');
 	header('Location: '.$card);
 }
 exit;

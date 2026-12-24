@@ -153,7 +153,7 @@ function pvConsuelWorksheetUrl(Consuel $item): string
 }
 
 /** Standard Dolibarr tabs and banner shared by linked and private worksheets. */
-function pvConsuelBanner(Consuel $item, string $active, ?Project $project, array $saved): void
+function pvConsuelBanner(Consuel $item, string $active, ?Project $project, array $saved, int $version = 0): void
 {
 	global $conf, $langs;
 	$root = dol_buildpath('/procedurespv/consuel/', 1);
@@ -171,14 +171,18 @@ function pvConsuelBanner(Consuel $item, string $active, ?Project $project, array
 	complete_head_from_modules($conf, $langs, $item, $head, $h, 'procedurespv_consuel', 'remove');
 	print dol_get_fiche_head($head, $active, $langs->trans('PVConsuel'), -1, $item->picto);
 	$back = '<a href="'.$root.'list.php?mainmenu=powerplantpv&amp;leftmenu=pvconsuel_list">'.$langs->trans('BackToList').'</a>';
-	$more = '<div class="refidno">'.PvConsuelForm::MODELS[$item->form_code].' &nbsp;·&nbsp; '.$langs->trans('PVRevision', $saved['revision']);
+	$more = '<div class="refidno">'.PvConsuelForm::MODELS[$item->form_code];
+	$displayVersion = $version ?: ($saved['validated_version'] ?? 0);
+	if ($displayVersion) {
+		$more .= ' &nbsp;·&nbsp; '.$langs->trans('PVVersion', $displayVersion);
+	}
 	$more .= '<br>'.($project ? $project->getNomUrl(1) : $langs->trans('PVUnlinked'));
 	if (!empty($saved['values']['client'])) {
 		$more .= ' &nbsp;·&nbsp; '.dol_escape_htmltag($saved['values']['client']);
 	}
 	$more .= '</div>';
 	$param = in_array($active, array('contacts','documents','agenda','history'), true) ? '&view='.$active : '';
-	dol_banner_tab($item, 'id', $back, $active === 'worksheet' ? 0 : 1, 'rowid', 'ref', $more, $param);
+	dol_banner_tab($item, 'id', $back, ($version || $active === 'worksheet') ? 0 : 1, 'rowid', 'ref', $more, $param);
 	print '<div class="underbanner clearboth"></div>';
 }
 
@@ -186,10 +190,10 @@ function pvConsuelBanner(Consuel $item, string $active, ?Project $project, array
 function pvConsuelAttachmentDir(Consuel $item, bool $create = false): string
 {
 	global $conf;
-	if ($item->entity !== (int) $conf->entity || !preg_match('/^CSL-[0-9]+$/D', $item->ref)) {
+	if ($item->entity !== (int) $conf->entity || $item->id <= 0) {
 		throw new RuntimeException('PVDirectory');
 	}
-	$dir = PvConsuelForm::directory($create).'/'.$item->ref;
+	$dir = PvConsuelForm::directory($create).'/'.$item->documentKey();
 	if ($create && !is_dir($dir) && dol_mkdir($dir) < 0) {
 		throw new RuntimeException('PVDirectory');
 	}
@@ -226,4 +230,64 @@ function pvConsuelYears(array $rows): array
 	}
 	krsort($years);
 	return array(0=>$langs->trans('All')) + $years;
+}
+
+/** Confirmation forms use multipart POST so no correction text or attachment enters the URL. */
+function pvConsuelProof(array $file): array
+{
+	if (!$file || ($file['error'] ?? null) === UPLOAD_ERR_NO_FILE) {
+		return array();
+	}
+	require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
+	$limits = getMaxFileSizeArray();
+	$max = (int) $limits['maxmin'] * 1024;
+	if (!getDolGlobalString('MAIN_UPLOAD_DOC') || ($file['error'] ?? null) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])
+		|| $file['size'] > 5242880 || ($max && $file['size'] > $max) || !preg_match('/\.(pdf|jpe?g|png)$/iD', $file['name'], $match)) {
+		throw new RuntimeException('PVProofError');
+	}
+	$ext = strtolower($match[1]);
+	$fileType = $ext === 'pdf' ? file_get_contents($file['tmp_name'], false, null, 0, 5) === '%PDF-'
+		: (@getimagesize($file['tmp_name'])[2] ?? 0) === ($ext === 'png' ? IMAGETYPE_PNG : IMAGETYPE_JPEG);
+	if (!$fileType) {
+		throw new RuntimeException('PVProofError');
+	}
+	$dir = PvConsuelForm::directory(true);
+	$path = $dir.'/'.bin2hex(random_bytes(16)).'.'.$ext;
+	try {
+		if (dol_move_uploaded_file($file['tmp_name'], $path, 0, 0, 0, 0, 'proof', $dir) !== 1 || !($bytes = file_get_contents($path))) {
+			throw new RuntimeException('PVProofError');
+		}
+		$name = mb_substr(dol_sanitizeFileName(pathinfo($file['name'], PATHINFO_FILENAME)), 0, 155);
+		return array('name'=>($name ?: 'Consuel').'.'.$ext, 'bytes'=>$bytes);
+	} finally {
+		if (is_file($path)) {
+			unlink($path);
+		}
+	}
+}
+
+/** Primary actions are intentionally ordered. Historic refusal/abandonment stay secondary. */
+function pvConsuelActions(Consuel $item): array
+{
+	$actions = array(
+		'validate'=>array(Consuel::READY,'PVValidate'),
+		'modify'=>array($item->status === Consuel::CORRECTED ? Consuel::CHANGES : Consuel::DRAFT,'Modify'),
+		'deposit'=>array(Consuel::SUBMITTED,'PVDeposit'),
+		'correct'=>array(Consuel::CHANGES,'PVCorrect'),
+		'finishcorrection'=>array(Consuel::CORRECTED,'PVFinishCorrection'),
+		'close'=>array(Consuel::VISA,'PVClose'),
+		'refuse'=>array(Consuel::REFUSED,'PVRefuse'),
+		'abandon'=>array(Consuel::ABANDONED,'PVAbandon'),
+	);
+	if ($item->status === Consuel::CORRECTED) {
+		unset($actions['correct']);
+	}
+	return array_filter($actions, static fn($action)=>in_array($action[0], $item->nextStatuses(), true));
+}
+
+function pvConsuelVersionLink(int $id, int $number, string $kind, string $title): string
+{
+	$url = dol_buildpath('/procedurespv/consuel/file.php', 1).'?id='.$id.'&amp;version='.$number.'&amp;kind='.$kind;
+	return '<a href="'.$url.'" title="'.dol_escape_htmltag($title).'">'.img_picto($title, $kind === 'zip' ? 'fa-file-archive' : 'file', 'class="pictofixedwidth"')
+		.($kind === 'proof' ? '' : dol_escape_htmltag($title)).'</a>';
 }

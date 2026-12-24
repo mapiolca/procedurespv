@@ -2,12 +2,13 @@
 
 ## 1.0.0 — Recette Consuel
 
+- Références provisoires et boutons successifs de validation, modification, dépôt, correction et clôture. Archivage de chaque version validée avec PDF, ZIP, motif, justificatif et intervenants.
 - Menu Consuel de PowerPlantPV, liste filtrable et statistiques par état, année et modèle.
 - Fiche Dolibarr avec bandeau, six onglets, pièces jointes PDF et blocs natifs Documents et derniers événements.
-- Installation des dix actions Agenda et des trois rôles internes, reprise des contacts existants et affectation automatique au fil des actions.
+- Installation des onze actions Agenda et des trois rôles internes, reprise des contacts existants et affectation automatique au fil des actions.
 - Création obligatoire d’un formulaire vierge privé avant rattachement. Conservation de la référence et des réponses manuelles. Mise à niveau sans suppression des dossiers existants.
 - Intégration du catalogue personnel V3.5, des communes, de la reprise JSON, du calcul série, de l’aperçu par page et de l’export ponctuel avec images choisies par l’opérateur.
-- Objet Consuel avec liste, fiche, référence stable, sept états, historique et protection des dossiers déposés.
+- Objet Consuel avec liste, fiche, référence définitive après validation, huit états, historique et protection des dossiers déposés.
 - Liens natifs avec le projet, la centrale, les devis, commandes et factures. Affichage dans la vue d’ensemble du projet et dans les fichiers joints de la centrale.
 - Génération des PDF à l’enregistrement, contrôle des pièces au téléchargement et recommandation du formulaire, du cas de raccordement et des annexes.
 

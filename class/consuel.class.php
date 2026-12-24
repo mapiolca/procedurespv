@@ -3,6 +3,7 @@
 
 require_once __DIR__.'/pvconsuelform.class.php';
 require_once __DIR__.'/pvconsuellifecycle.class.php';
+require_once __DIR__.'/pvconsuelversion.class.php';
 
 /** The dossier and its technical worksheet share a primary key and a revision. */
 class Consuel extends CommonObject
@@ -29,17 +30,19 @@ class Consuel extends CommonObject
 	public const REFUSED = 4;
 	public const VISA = 5;
 	public const ABANDONED = 6;
+	public const CORRECTED = 7;
 	public const LABELS = array(
 		self::DRAFT=>'PVStatusDraft', self::READY=>'PVStatusReady', self::SUBMITTED=>'PVStatusSubmitted',
 		self::CHANGES=>'PVStatusChanges', self::REFUSED=>'PVStatusRefused',
-		self::VISA=>'PVStatusVisa', self::ABANDONED=>'PVStatusAbandoned',
+		self::VISA=>'PVStatusVisa', self::ABANDONED=>'PVStatusAbandoned', self::CORRECTED=>'PVStatusCorrected',
 	);
 	private const NEXT = array(
 		self::DRAFT=>array(self::READY,self::ABANDONED),
 		self::READY=>array(self::SUBMITTED,self::DRAFT,self::ABANDONED),
 		self::SUBMITTED=>array(self::CHANGES,self::REFUSED,self::VISA,self::ABANDONED),
-		self::CHANGES=>array(self::READY,self::SUBMITTED,self::ABANDONED),
-		self::REFUSED=>array(self::DRAFT,self::ABANDONED),
+		self::CHANGES=>array(self::CORRECTED,self::ABANDONED),
+		self::CORRECTED=>array(self::CHANGES,self::SUBMITTED,self::ABANDONED),
+		self::REFUSED=>array(self::CHANGES,self::ABANDONED),
 		self::VISA=>array(), self::ABANDONED=>array(),
 	);
 
@@ -74,10 +77,16 @@ class Consuel extends CommonObject
 			&& restrictedArea($actor, 'societe', (int) $project->socid, '&societe', '', 'fk_soc', 'rowid', 0, 1) > 0);
 	}
 
+	/** Stable storage key for attachments, including those added before validation. */
+	public function documentKey(): string
+	{
+		return 'CSL-'.sprintf('%06d', $this->id);
+	}
+
 	/** Called inside the worksheet transaction. The ID never depends on a count or a clock. */
 	public function createForForm(int $id, int $entity, int $userId, int $revision): void
 	{
-		$ref = 'CSL-'.sprintf('%06d', $id);
+		$ref = '(PROV'.$id.')';
 		$sql = 'INSERT INTO '.MAIN_DB_PREFIX.'pvproc_consuel (rowid,entity,ref,status,date_creation,fk_user_creat,fk_user_modif)'
 			." VALUES (".$id.",".$entity.",'".$ref."',0,CURRENT_TIMESTAMP,".$userId.",".$userId.")";
 		if (!$this->db->query($sql)) {
@@ -203,7 +212,7 @@ class Consuel extends CommonObject
 	{
 		global $langs;
 		$label = $langs->trans(self::LABELS[$this->status]);
-		$types = array('status0','status1','status3','status1','status8','status4','status6');
+		$types = array('status0','status1','status3','status1','status8','status4','status6','status2');
 		return dolGetStatus($label, $label, '', $types[$this->status], $mode);
 	}
 
@@ -217,11 +226,18 @@ class Consuel extends CommonObject
 	}
 
 	/** Lock the same worksheet as save() so a concurrent edit cannot change a submitted dossier. */
-	public function transition(Project $project, User $actor, int $revision, int $next, string $note = ''): void
+	public function transition(Project $project, User $actor, int $revision, int $next, string $note = '', array $prepared = array()): void
 	{
 		if (!$this->id || !self::allowed($project, $actor, true) || (int) $project->id !== $this->fk_project
 			|| (int) $project->entity !== $this->entity || !in_array($next, $this->nextStatuses(), true)
 			|| mb_strlen($note) > 500) {
+			throw new RuntimeException('PVInvalid');
+		}
+		$note = trim($note);
+		if ($next === self::CORRECTED && $note === '') {
+			throw new RuntimeException('PVReasonRequired');
+		}
+		if ($next !== self::CORRECTED && !empty($prepared['proof_name'])) {
 			throw new RuntimeException('PVInvalid');
 		}
 		$db = $this->db;
@@ -239,23 +255,35 @@ class Consuel extends CommonObject
 			if (!$row || $revision !== $this->revision || $revision !== (int) $row->revision) {
 				throw new RuntimeException('PVConflict');
 			}
-			if (in_array($next, array(self::READY, self::SUBMITTED), true)) {
+			if (in_array($next, array(self::READY, self::CORRECTED, self::SUBMITTED), true)) {
 				PvConsuelForm::checkComplete(PvConsuelForm::validate($this->form_code, json_decode($row->answers, true, 8, JSON_THROW_ON_ERROR)));
 			}
 			$uid = (int) $actor->id;
-			if (!$db->query('UPDATE '.MAIN_DB_PREFIX.'pvproc_consuel SET status='.$next.', fk_user_modif='.$uid.$where)
+			$reference = $this->ref;
+			$versions = new PvConsuelVersion($this);
+			if (in_array($next, array(self::READY, self::CORRECTED), true)) {
+				$versions->validate($revision, $uid, $note, $row->answers, $prepared);
+				if ($reference === '(PROV'.$this->id.')') {
+					$reference = $this->documentKey();
+				}
+			} elseif ($next === self::SUBMITTED) {
+				$versions->deposit($revision, $uid);
+			}
+			if (!$db->query('UPDATE '.MAIN_DB_PREFIX."pvproc_consuel SET ref='".$db->escape($reference)."', status=".$next.', fk_user_modif='.$uid.$where)
 				|| !$db->query('UPDATE '.MAIN_DB_PREFIX.'pvproc_project_form SET revision=revision+1, fk_user_modif='.$uid.$where)) {
 				throw new RuntimeException('PVDatabase');
 			}
 			$this->record((int) $this->id, $this->entity, $uid, $next, $revision+1, trim($note));
 			$changed = clone $this;
 			$changed->status = $next;
+			$changed->ref = $reference;
 			$changed->revision++;
 			PvConsuelLifecycle::notify($changed, PvConsuelLifecycle::TRANSITIONS[$next], $actor, $project);
 			if (!$db->commit()) {
 				throw new RuntimeException('PVDatabase');
 			}
 			$this->status = $next;
+			$this->ref = $reference;
 			$this->revision++;
 		} catch (Throwable $e) {
 			$db->rollback();

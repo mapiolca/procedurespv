@@ -209,25 +209,44 @@ verify(PvConsuelSources::recommendedFiles($inventory, array('user','stale')) ===
 verify(PvConsuelSources::family('', 'Micro-onduleur PV test', null) === 'micro', 'product fallback');
 $conf->entity = $p->entity = $p->id = 1;
 $item = new Consuel($db);
-verify($item->fetch(1) === 1 && $item->ref === 'CSL-000001' && $item->status === Consuel::DRAFT, 'numbered draft');
+verify($item->fetch(1) === 1 && $item->ref === '(PROV1)' && $item->status === Consuel::DRAFT, 'numbered draft');
 verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_element_element WHERE sourcetype='project' AND targettype='procedurespv_consuel'")->fetchColumn() === 1, 'unique project link');
 rejects(fn()=>$item->transition($p,$u,3,Consuel::VISA), 'PVInvalid');
 rejects(fn()=>$item->transition($p,$u,3,Consuel::READY), 'PVRequired');
 $answers = array_replace($answers, array('adresse'=>'Site', 'commune'=>'Test', 'code_postal'=>'33000'));
 $draft->save($p, 0, 'c22', $u, 3, $answers, array(), array(), false, array());
 rejects(fn()=>$item->transition($p,$u,3,Consuel::READY), 'PVConflict');
-verify($item->fetch(0,'CSL-000001') === 1 && $item->revision === 4, 'fetch by reference');
+verify($item->fetch(0,'(PROV1)') === 1 && $item->revision === 4, 'fetch by reference');
 $u->write = false;
 rejects(fn()=>$item->transition($p,$u,4,Consuel::READY), 'PVInvalid');
 $u->write = true;
+$prepared = static function (int $revision, bool $proof = false): array {
+	$documents = array('form'=>'PDF '.$revision, 'diagram'=>'Diagram '.$revision, 'zip'=>str_repeat('z', 524290).$revision);
+	if ($proof) {
+		$documents['proof'] = 'evidence '.$revision;
+	}
+	return array('revision'=>$revision,'documents'=>$documents,'proof_name'=>$proof ? 'evidence.pdf' : '',
+		'products'=>array(7), 'commercial'=>array('propal-5'), 'files'=>array('datasheet'));
+};
+$archive = new PvConsuelVersion($item);
+rejects(fn()=>$item->transition($p,$u,4,Consuel::READY), 'PVVersionError');
+rejects(fn()=>$item->transition($p,$u,4,Consuel::READY, '', $prepared(3)), 'PVVersionError');
 $db->fail = true;
-rejects(fn()=>$item->transition($p,$u,4,Consuel::READY), 'PVDatabase');
+rejects(fn()=>$item->transition($p,$u,4,Consuel::READY, '', $prepared(4)), 'PVDatabase');
 $db->fail = false;
-verify($item->fetch(1) === 1 && $item->status === 0 && $item->revision === 4, 'rollback transition');
+verify(!$archive->versions() && $item->fetch(1) === 1 && $item->ref === '(PROV1)' && $item->status === 0 && $item->revision === 4, 'rollback transition');
 verify($db->pdo->query('SELECT code FROM eventlog WHERE item=1 ORDER BY rowid')->fetchAll(PDO::FETCH_COLUMN) === array_map(fn($name)=>PvConsuelLifecycle::PREFIX.$name, array('CREATE','LINK','MODIFY','MODIFY')), 'failed transactions produce no automatic event');
-foreach (array(1,2,3,2,4,0,1,2,5) as $status) {
+foreach (array(1,0,1,2,3,7,2,4,3,7,2,5) as $status) {
 	$u->id = 10 + $status;
-	$item->transition($p, $u, $item->revision, $status, "L'essai");
+	$correction = $status === Consuel::CORRECTED;
+	if ($correction) {
+		rejects(fn()=>$item->transition($p, $u, $item->revision, Consuel::SUBMITTED), 'PVInvalid');
+		rejects(fn()=>$item->transition($p, $u, $item->revision, Consuel::READY), 'PVInvalid');
+		rejects(fn()=>$item->transition($p, $u, $item->revision, Consuel::CORRECTED, '   '), 'PVReasonRequired');
+	}
+	$item->transition($p, $u, $item->revision, $status, $correction ? "L'essai" : '',
+		$correction || $status === Consuel::READY ? $prepared($item->revision, $correction) : array());
+	verify($item->ref === 'CSL-000001', 'permanent number survives reopens');
 	verify($item->status === $status && $draft->load()['revision'] === $item->revision, 'workflow');
 	if (!Consuel::editable($status)) {
 		rejects(fn()=>$save($item->revision, array(), false), 'PVLocked');
@@ -236,7 +255,17 @@ foreach (array(1,2,3,2,4,0,1,2,5) as $status) {
 $u->id = 8;
 verify(array_map('intval', $db->pdo->query('SELECT role,uid FROM contacts WHERE item=1 ORDER BY role')->fetchAll(PDO::FETCH_KEY_PAIR)) === array('AUTHOR'=>8,'FOLLOWUP'=>15,'SUBMITTER'=>12), 'native roles follow responsible users without duplicates');
 verify((int) $db->pdo->query("SELECT COUNT(*) FROM eventlog WHERE code='PROCEDURESPV_CONSUEL_SUBMIT'")->fetchColumn() === 3, 'one event per submission');
-verify(!$item->nextStatuses() && (int) $db->pdo->query('SELECT COUNT(*) FROM erp_pvproc_consuel_event')->fetchColumn() === 10, 'visa terminal and history');
+$versions = $archive->versions();
+verify(array_keys($versions) === array(4,3,2,1) && !$versions[1]->date_deposit && $versions[2]->date_deposit && $versions[3]->date_deposit, 'each deposit is attributed to the validated version only');
+verify((int) $versions[3]->fk_user_valid === 17 && (int) $versions[3]->fk_user_deposit === 12 && $versions[3]->reason === "L'essai", 'confirmation author, depositor and reason');
+verify($archive->download(2, 'zip', array(7), array('propal-5'), array('datasheet')) === $prepared(6)['documents']['zip'], 'chunked historical archive intact');
+verify($archive->download(3, 'proof', array(), array(), array()) === 'evidence 9', 'proof stays with correction');
+rejects(fn()=>$archive->download(1, 'proof', array(), array(), array()), 'PVAccess');
+rejects(fn()=>$archive->download(2, 'zip', array(7), array('propal-5'), array()), 'PVProtected');
+rejects(fn()=>$archive->download(2, 'form', array(), array('propal-5'), array()), 'PVProtected');
+rejects(fn()=>$archive->download(2, 'diagram', array(7), array(), array()), 'PVProtected');
+rejects(fn()=>$archive->snapshot(5), 'PVAccess');
+verify(!$item->nextStatuses() && (int) $db->pdo->query('SELECT COUNT(*) FROM erp_pvproc_consuel_event')->fetchColumn() === 13, 'visa terminal and history');
 $p->id = 2;
 $id = $next->save($p, 0, 'c22', $u, 1, $answers, array(), array(), false, array(), null, array(), $blank->create('c22'));
 $item->fetch($id);
@@ -252,13 +281,14 @@ $db->pdo->exec('CREATE TABLE erp_c_action_trigger (code TEXT UNIQUE, elementtype
 $db->pdo->exec('CREATE TABLE erp_c_type_contact (rowid INTEGER PRIMARY KEY, element TEXT, source TEXT, code TEXT, libelle TEXT, active INTEGER, module TEXT, position INTEGER, UNIQUE(element,source,code))');
 $db->pdo->exec('CREATE TABLE erp_element_contact (element_id INTEGER, fk_c_type_contact INTEGER, fk_socpeople INTEGER, datecreate TEXT, statut INTEGER, UNIQUE(element_id,fk_c_type_contact,fk_socpeople))');
 PvConsuelLifecycle::install($db, 1);
-verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_const WHERE entity=1 AND name LIKE 'MAIN_AGENDA_%' AND value='1'")->fetchColumn() === 10, 'automatic Agenda defaults');
-$db->pdo->exec("DELETE FROM erp_const WHERE name='MAIN_AGENDA_ACTIONAUTO_PROCEDURESPV_CONSUEL_MODIFY'");
+verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_const WHERE entity=1 AND name LIKE 'MAIN_AGENDA_%' AND value='1'")->fetchColumn() === 11, 'automatic Agenda defaults');
+$db->pdo->exec("UPDATE erp_const SET value='1' WHERE name='PROCEDURESPV_AGENDA_INITIALIZED'");
+$db->pdo->exec("DELETE FROM erp_const WHERE name IN ('MAIN_AGENDA_ACTIONAUTO_PROCEDURESPV_CONSUEL_MODIFY','MAIN_AGENDA_ACTIONAUTO_PROCEDURESPV_CONSUEL_CORRECTED')");
 PvConsuelLifecycle::install($db, 1);
 $db->pdo->exec('ALTER TABLE erp_element_contact RENAME COLUMN datecreate TO date_creation');
 PvConsuelLifecycle::install($db, 2);
-verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_const WHERE name LIKE 'MAIN_AGENDA_%'")->fetchColumn() === 19, 'preserve disabled action across entities and reload');
-verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_c_action_trigger WHERE elementtype='consuel@procedurespv'")->fetchColumn() === 10, 'no duplicate dictionary entries');
+verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_const WHERE name LIKE 'MAIN_AGENDA_%'")->fetchColumn() === 21, 'preserve disabled action across entities and reload');
+verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_c_action_trigger WHERE elementtype='consuel@procedurespv'")->fetchColumn() === 11, 'no duplicate dictionary entries');
 verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_c_type_contact WHERE element='consuel' AND source='internal'")->fetchColumn() === 3, 'three internal roles');
 verify(array_map('intval', $db->pdo->query("SELECT t.code,ec.fk_socpeople FROM erp_element_contact ec JOIN erp_c_type_contact t ON ec.fk_c_type_contact=t.rowid WHERE ec.element_id=1 ORDER BY t.code")->fetchAll(PDO::FETCH_KEY_PAIR)) === array('AUTHOR'=>8,'FOLLOWUP'=>15,'SUBMITTER'=>12), 'restored contacts agree with latest actions');
 verify((int) $db->pdo->query('SELECT COUNT(*) FROM erp_element_contact')->fetchColumn() === 6, 'existing links are not duplicated');

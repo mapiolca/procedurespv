@@ -45,8 +45,8 @@ class ActionsProceduresPV
 			|| (int) $parameters['entity'] !== (int) $conf->entity || !empty($actor->socid)
 			|| !$actor->hasRight('procedurespv','consuel','read') || !$actor->hasRight('procedurespv','consuel','export')
 			|| (!$actor->hasRight('projet','lire') && !$actor->hasRight('projet','all','lire'))
-			|| !preg_match('~/((?:CSL-)[0-9]+)/[A-Za-z0-9_-]+\.pdf$~D', $file, $ref)
-			|| $item->fetch(0, $ref[1]) <= 0) {
+			|| !preg_match('~/CSL-([0-9]+)/[A-Za-z0-9_-]+\.pdf$~D', $file, $ref)
+			|| $item->fetch((int) $ref[1]) <= 0) {
 			return 1;
 		}
 		try {
