@@ -150,7 +150,7 @@ try {
 				$draft->save($object, $plant, $model, $user, $saved['revision'], $values, $source->files, $selected, GETPOST('reuse','aZ09',2) === 'remember', $roles, $source, $documents);
 				pvConsuelPreferences($values);
 				setEventMessages($langs->trans('RecordSaved'), null, 'mesgs');
-				header('Location: '.$url.'?id='.$id.'&plant='.$plant.'&model='.$model);
+				header('Location: '.$url.'?id='.$id.'&plant='.$plant.'&model='.$model.(GETPOSTINT('fromconsuel') ? '&fromconsuel=1' : ''));
 				exit;
 			}
 			if (!$canDownload) {
@@ -177,6 +177,18 @@ try {
 	setEventMessages($langs->trans(in_array($message, array('PVLocked','PVChoosePlant','PVInvalid','PVExceptionError','PVProtected','PVZipError','PVDatabase','PVConflict','PVRequired','PVSize','PVPlantsError','PVTemplateError','PVDirectory'), true) ? $message : 'PVFailure'), null, 'errors');
 }
 llxHeader('', $langs->trans('PVConsuel'), '', '', 0, 0, array('/procedurespv/js/consuel.js'), array('/procedurespv/js/consuel.css'));
+if ($ready && $saved['id'] && GETPOSTINT('fromconsuel')) {
+	$inConsuel = true;
+	pvConsuelBanner($dossier, 'worksheet', $object, $saved);
+	foreach (array_unique($source->warnings) as $warning) {
+		print '<div class="warning">'.$langs->trans($warning).'</div>';
+	}
+	require __DIR__.'/../lib/worksheet.inc.php';
+	print dol_get_fiche_end();
+	llxFooter();
+	$db->close();
+	exit;
+}
 $head = project_prepare_head($object);
 print dol_get_fiche_head($head, 'pvconsuel', $langs->trans('Project'), -1, 'project');
 dol_banner_tab($object, 'ref', '', 0, 'ref', 'ref');

@@ -8,6 +8,7 @@ final class PvConsuelBlank
 	private $db;
 	private int $entity;
 	private int $uid;
+	private User $actor;
 
 	public function __construct($db, User $actor)
 	{
@@ -17,6 +18,7 @@ final class PvConsuelBlank
 			throw new RuntimeException('PVAccess');
 		}
 		$this->db = $db;
+		$this->actor = $actor;
 		$this->uid = (int) $actor->id;
 		$this->entity = (int) $conf->entity;
 	}
@@ -35,7 +37,12 @@ final class PvConsuelBlank
 			if (!$db->query($sql) || !($id = (int) $db->last_insert_id($table))) {
 				throw new RuntimeException('PVDatabase');
 			}
-			(new Consuel($db))->createForForm($id, $this->entity, $this->uid, 1);
+			$dossier = new Consuel($db);
+			$dossier->createForForm($id, $this->entity, $this->uid, 1);
+			if ($dossier->fetch($id) <= 0) {
+				throw new RuntimeException('PVDatabase');
+			}
+			PvConsuelLifecycle::notify($dossier, 'CREATE', $this->actor);
 			if (!$db->commit()) {
 				throw new RuntimeException('PVDatabase');
 			}
@@ -79,7 +86,12 @@ final class PvConsuelBlank
 			$clean = PvConsuelForm::validate($row['model'], $values);
 			$sql = 'UPDATE '.MAIN_DB_PREFIX."pvproc_project_form SET revision=revision+1, answers='".$db->escape(json_encode($clean, JSON_THROW_ON_ERROR))."'"
 				.' WHERE rowid='.$id.' AND entity='.$this->entity.' AND fk_project IS NULL';
-			if (!$db->query($sql) || !$db->commit()) {
+			$dossier = new Consuel($db);
+			if (!$db->query($sql) || $dossier->fetch($id) <= 0) {
+				throw new RuntimeException('PVDatabase');
+			}
+			PvConsuelLifecycle::notify($dossier, 'MODIFY', $this->actor);
+			if (!$db->commit()) {
 				throw new RuntimeException('PVDatabase');
 			}
 		} catch (Throwable $e) {

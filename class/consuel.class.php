@@ -2,6 +2,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
 require_once __DIR__.'/pvconsuelform.class.php';
+require_once __DIR__.'/pvconsuellifecycle.class.php';
 
 /** The dossier and its technical worksheet share a primary key and a revision. */
 class Consuel extends CommonObject
@@ -12,7 +13,7 @@ class Consuel extends CommonObject
 	public $table_element = 'pvproc_consuel';
 	public $ismultientitymanaged = 1;
 	public $isextrafieldmanaged = 0;
-	public $picto = 'fa-solar-panel';
+	public $picto = 'fa-file-contract';
 	public $entity;
 	public $fk_project;
 	public $fk_plant;
@@ -157,6 +158,13 @@ class Consuel extends CommonObject
 		if (!$row) {
 			return 0;
 		}
+		$this->setFromRow($row);
+		return 1;
+	}
+
+	/** Same projection for fetch, list and navigation. */
+	public function setFromRow($row): void
+	{
 		$this->id = (int) $row->rowid;
 		$this->entity = (int) $row->entity;
 		$this->ref = $row->ref;
@@ -167,12 +175,27 @@ class Consuel extends CommonObject
 		$this->fk_plant = (int) $row->fk_plant;
 		$this->form_code = $row->form_code;
 		$this->revision = (int) $row->revision;
+	}
+
+	/** Dolibarr's default navigation only checks the entity. Respect project and private draft visibility too. */
+	public function load_previous_next_ref($filter, $fieldid, $nodbprefix = 0)
+	{
+		require_once __DIR__.'/../lib/consuel.lib.php';
+		$this->ref_previous = $this->ref_next = null;
+		foreach (pvConsuelRows() as [$other]) {
+			if ($other->id > $this->id) {
+				$this->ref_next = $other->id;
+			} elseif ($other->id < $this->id) {
+				$this->ref_previous = $other->id;
+				break;
+			}
+		}
 		return 1;
 	}
 
 	public function getNomUrl($withpicto = 0, $option = ''): string
 	{
-		$url = dol_buildpath('/procedurespv/consuel/'.($this->fk_project ? 'card' : 'blank').'.php', 1).'?id='.(int) $this->id;
+		$url = dol_buildpath('/procedurespv/consuel/card.php', 1).'?id='.(int) $this->id.'&amp;mainmenu=powerplantpv&amp;leftmenu=pvconsuel_list';
 		return '<a href="'.$url.'">'.($withpicto ? img_picto('', $this->picto, 'class="pictofixedwidth"') : '').dol_escape_htmltag($this->ref).'</a>';
 	}
 
@@ -225,6 +248,10 @@ class Consuel extends CommonObject
 				throw new RuntimeException('PVDatabase');
 			}
 			$this->record((int) $this->id, $this->entity, $uid, $next, $revision+1, trim($note));
+			$changed = clone $this;
+			$changed->status = $next;
+			$changed->revision++;
+			PvConsuelLifecycle::notify($changed, PvConsuelLifecycle::TRANSITIONS[$next], $actor, $project);
 			if (!$db->commit()) {
 				throw new RuntimeException('PVDatabase');
 			}

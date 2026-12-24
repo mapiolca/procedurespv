@@ -13,7 +13,7 @@ function pvConsuelRows(int $projectId = 0, int $plant = 0, int $status = -1, str
 	if (!isModEnabled('procedurespv') || !isModEnabled('powerplantpv') || !isModEnabled('project') || !empty($user->socid) || !$user->hasRight('procedurespv','consuel','read')) {
 		return array();
 	}
-	$sql = 'SELECT c.rowid, c.fk_user_creat, f.fk_project, f.fk_plant'.($search !== '' ? ', f.answers' : '').' FROM '.MAIN_DB_PREFIX.'pvproc_consuel c'
+	$sql = 'SELECT c.rowid, c.entity, c.ref, c.status, c.date_creation, c.fk_user_creat, f.fk_project, f.fk_plant, f.form_code, f.revision'.($search !== '' ? ', f.answers' : '').' FROM '.MAIN_DB_PREFIX.'pvproc_consuel c'
 		.' INNER JOIN '.MAIN_DB_PREFIX.'pvproc_project_form f ON f.rowid=c.rowid AND f.entity=c.entity'
 		.' WHERE c.entity='.(int) $conf->entity.($projectId ? ' AND f.fk_project='.$projectId : '')
 		.($plant ? ' AND f.fk_plant='.$plant : '').($status >= 0 ? ' AND c.status='.$status : '').' ORDER BY c.rowid DESC';
@@ -25,23 +25,17 @@ function pvConsuelRows(int $projectId = 0, int $plant = 0, int $status = -1, str
 	$rows = $projects = $plants = array();
 	while ($row = $db->fetch_object($res)) {
 		$id = (int) $row->fk_project;
-		if ($search !== '') {
-			$answers = json_decode($row->answers, true);
-			$extra = array($answers['client'] ?? '', $answers['commune'] ?? '');
-		}
-		if (!$id) {
-			$item = new Consuel($db);
-			if ((int) $row->fk_user_creat === (int) $user->id && $item->fetch((int) $row->rowid) > 0
-				&& ($search === '' || mb_stripos(implode(' ', array_merge($extra, array($item->ref,PvConsuelForm::MODELS[$item->form_code]))), $search) !== false)) {
-				$rows[] = array($item, null);
-			}
+		if (!$id && ((int) $row->fk_user_creat !== (int) $user->id || !$user->hasRight('procedurespv','consuel','write') || (int) $row->status !== Consuel::DRAFT)) {
 			continue;
 		}
-		if (!isset($projects[$id])) {
+		if ($id && !isset($projects[$id])) {
 			$project = new Project($db);
 			$projects[$id] = ($project->fetch($id) > 0 && Consuel::allowed($project, $user)) ? $project : false;
 		}
-		if ($projects[$id] && $row->fk_plant) {
+		if ($id && !$projects[$id]) {
+			continue;
+		}
+		if ($id && $row->fk_plant) {
 			try {
 				$plants[$id] ??= PvConsuelSources::visiblePlants($db, $projects[$id], $user);
 			} catch (RuntimeException $e) {
@@ -52,10 +46,17 @@ function pvConsuelRows(int $projectId = 0, int $plant = 0, int $status = -1, str
 			}
 		}
 		$item = new Consuel($db);
-		if ($projects[$id] && $item->fetch((int) $row->rowid) > 0
-			&& ($search === '' || mb_stripos(implode(' ', array_merge($extra, array($item->ref,PvConsuelForm::MODELS[$item->form_code], $projects[$id]->ref,$projects[$id]->title))), $search) !== false)) {
-			$rows[] = array($item, $projects[$id]);
+		$item->setFromRow($row);
+		$project = $projects[$id] ?? null;
+		if ($search !== '') {
+			$answers = json_decode($row->answers, true);
+			$text = implode(' ', array($item->ref, PvConsuelForm::MODELS[$item->form_code], $project->ref ?? '', $project->title ?? '',
+				$answers['client'] ?? '', $answers['commune'] ?? ''));
+			if (mb_stripos($text, $search) === false) {
+				continue;
+			}
 		}
+		$rows[] = array($item, $project, $plants[$id][$item->fk_plant] ?? null);
 	}
 	$db->free($res);
 	return $rows;
@@ -141,4 +142,88 @@ function pvConsuelPreferences(?array $values = null): array
 		setEventMessages($langs->trans('PVLibraryError'), null, 'warnings');
 	}
 	return array();
+}
+
+function pvConsuelWorksheetUrl(Consuel $item): string
+{
+	if (!$item->fk_project) {
+		return dol_buildpath('/procedurespv/consuel/blank.php', 1).'?id='.$item->id;
+	}
+	return dol_buildpath('/procedurespv/project/consuel.php', 1).'?id='.$item->fk_project.'&plant='.$item->fk_plant.'&model='.$item->form_code.'&fromconsuel=1';
+}
+
+/** Standard Dolibarr tabs and banner shared by linked and private worksheets. */
+function pvConsuelBanner(Consuel $item, string $active, ?Project $project, array $saved): void
+{
+	global $conf, $langs;
+	$root = dol_buildpath('/procedurespv/consuel/', 1);
+	$card = $root.'card.php?id='.$item->id;
+	$head = array(
+		array($card, $langs->trans('PVConsuel'), 'card'),
+		array($card.'&view=contacts', $langs->trans('PVContacts'), 'contacts'),
+		array(pvConsuelWorksheetUrl($item), $langs->trans('PVWorksheet'), 'worksheet'),
+		array($card.'&view=documents', $langs->trans('PVAttached'), 'documents'),
+		array($card.'&view=agenda', $langs->trans('PVAgenda'), 'agenda'),
+		array($card.'&view=history', $langs->trans('PVHistory'), 'history'),
+	);
+	$h = count($head);
+	complete_head_from_modules($conf, $langs, $item, $head, $h, 'procedurespv_consuel');
+	complete_head_from_modules($conf, $langs, $item, $head, $h, 'procedurespv_consuel', 'remove');
+	print dol_get_fiche_head($head, $active, $langs->trans('PVConsuel'), -1, $item->picto);
+	$back = '<a href="'.$root.'list.php?mainmenu=powerplantpv&amp;leftmenu=pvconsuel_list">'.$langs->trans('BackToList').'</a>';
+	$more = '<div class="refidno">'.PvConsuelForm::MODELS[$item->form_code].' &nbsp;·&nbsp; '.$langs->trans('PVRevision', $saved['revision']);
+	$more .= '<br>'.($project ? $project->getNomUrl(1) : $langs->trans('PVUnlinked'));
+	if (!empty($saved['values']['client'])) {
+		$more .= ' &nbsp;·&nbsp; '.dol_escape_htmltag($saved['values']['client']);
+	}
+	$more .= '</div>';
+	$param = in_array($active, array('contacts','documents','agenda','history'), true) ? '&view='.$active : '';
+	dol_banner_tab($item, 'id', $back, $active === 'worksheet' ? 0 : 1, 'rowid', 'ref', $more, $param);
+	print '<div class="underbanner clearboth"></div>';
+}
+
+/** One private subdirectory per reference. The parent also holds the form backgrounds. */
+function pvConsuelAttachmentDir(Consuel $item, bool $create = false): string
+{
+	global $conf;
+	if ($item->entity !== (int) $conf->entity || !preg_match('/^CSL-[0-9]+$/D', $item->ref)) {
+		throw new RuntimeException('PVDirectory');
+	}
+	$dir = PvConsuelForm::directory($create).'/'.$item->ref;
+	if ($create && !is_dir($dir) && dol_mkdir($dir) < 0) {
+		throw new RuntimeException('PVDirectory');
+	}
+	if (is_link($dir)) {
+		throw new RuntimeException('PVDirectory');
+	}
+	return $dir;
+}
+
+function pvConsuelUpload(Consuel $item, array $file): void
+{
+	require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
+	$limits = getMaxFileSizeArray();
+	$max = (int) $limits['maxmin'] * 1024;
+	if (($file['error'] ?? null) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])
+		|| ($max && $file['size'] > $max) || !preg_match('/^(.+)\.pdf$/iD', $file['name'], $matches)
+		|| file_get_contents($file['tmp_name'], false, null, 0, 5) !== '%PDF-') {
+		throw new RuntimeException('PVAttachmentError');
+	}
+	$stem = trim(preg_replace('/[^a-zA-Z0-9_-]+/', '_', dol_string_unaccent($matches[1])), '_');
+	$dir = pvConsuelAttachmentDir($item, true);
+	if (!$stem || strlen($stem) > 160 || dol_move_uploaded_file($file['tmp_name'], $dir.'/'.$stem.'.pdf', 0, 0, 0, 0, 'userfile', $dir) !== 1) {
+		throw new RuntimeException('PVAttachmentError');
+	}
+}
+
+function pvConsuelYears(array $rows): array
+{
+	global $langs;
+	$years = array();
+	foreach ($rows as [$item]) {
+		$year = dol_print_date($item->date_creation, '%Y');
+		$years[$year] = $year;
+	}
+	krsort($years);
+	return array(0=>$langs->trans('All')) + $years;
 }

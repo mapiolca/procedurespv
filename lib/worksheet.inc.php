@@ -31,7 +31,9 @@ if (!defined('DOL_DOCUMENT_ROOT') || empty($ready)) {
 /** @var PvConsuelSources $source */
 $blankMode = !empty($blankMode);
 $locked = $saved['id'] && !Consuel::editable($dossier->status);
-if ($saved['id']) {
+if (!empty($inConsuel) && $locked) {
+	print '<p>'.$langs->trans('PVLocked').'</p>';
+} elseif (empty($inConsuel) && $saved['id']) {
 	print '<p>'.$dossier->getNomUrl(1).' '.$dossier->getLibStatut(5).' '.($locked ? $langs->trans('PVLocked') : '').'</p>';
 }
 if ($source->commercial) {
@@ -45,6 +47,9 @@ if ($source->inventorySource) {
 	print '<p>'.$langs->trans('PVSource').' '.dol_escape_htmltag($source->inventorySource).'</p>';
 }
 print '<form id="pvworksheet" data-url="'.dol_buildpath('/procedurespv/consuel/preview.php',1).'" data-ref="'.$dossier->ref.'" data-number="'.date('Y', $dossier->date_creation).'-'.sprintf('%04d', $dossier->id).'" data-model="'.$model.'" method="post" action="'.$url.'">';
+if (!empty($inConsuel) && !$blankMode) {
+	print '<input type="hidden" name="fromconsuel" value="1">';
+}
 print '<input type="hidden" name="token" value="'.newToken().'">';
 foreach (array('id'=>$id,'model'=>$model,'revision'=>$saved['revision'],'entitycheck'=>$conf->entity) as $key=>$v) {
 	print '<input type="hidden" name="'.$key.'" value="'.dol_escape_htmltag((string) $v).'">';

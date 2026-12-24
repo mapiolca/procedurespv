@@ -1,0 +1,48 @@
+<?php
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+if (!defined('PV_CONSUEL_ENTRY')) {
+	exit;
+}
+$export = $user->hasRight('procedurespv','consuel','export');
+require_once DOL_DOCUMENT_ROOT.'/core/class/html.formfile.class.php';
+$formfile = new FormFile($db);
+$dir = '';
+try {
+	$dir = pvConsuelAttachmentDir($object);
+} catch (Throwable $e) {
+	// No file area yet. Generated documents remain available through the protected route.
+}
+$subdir = 'consuel-'.$object->entity.'/'.$object->ref;
+if ($view === 'documents' && $write) {
+	$formfile->form_attach_new_file($card.'&view=documents', $langs->trans('PVAttachPDF'), 0, 0, 1, 50, $object, '', 0, '', 0, 'formuserfile', '.pdf', '', 0, 0, 1);
+}
+if ($export) {
+	print $formfile->showdocuments('procedurespv:consuel', $subdir, $dir, $card, 1, 0, 'form', 0, 1, 0, 0, 0, '',
+		$langs->trans('PVDocuments'), $langs->trans('Download'), '', '', $object);
+} else {
+	print load_fiche_titre($langs->trans('PVDocuments'));
+	print '<p class="opacitymedium">'.$langs->trans('PVExportRequired').'</p>';
+}
+if (!$project) {
+	return;
+}
+if ($view === 'documents') {
+	print '<p>'.pvConsuelFiles($object).'</p>';
+}
+if ($view === 'documents') {
+	print load_fiche_titre($langs->trans('PVFiles'));
+	print '<table class="noborder centpercent">';
+	foreach ($saved['files'] as $key) {
+		if (isset($source->files[$key])) {
+			print '<tr class="oddeven"><td class="tdoverflowmax400">'.img_picto('', 'fa-paperclip', 'class="pictofixedwidth"')
+				.dol_escape_htmltag($source->files[$key]['name']).'</td></tr>';
+		}
+	}
+	if (!$saved['files']) {
+		print '<tr><td class="opacitymedium">'.$langs->trans('None').'</td></tr>';
+	}
+	print '</table>';
+}
+if ($missing) {
+	print '<div class="warning">'.$langs->trans('PVProtected').'</div>';
+}

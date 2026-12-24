@@ -2,6 +2,9 @@
 
 ## 1.0.0 — Recette Consuel
 
+- Menu Consuel de PowerPlantPV, liste filtrable et statistiques par état, année et modèle.
+- Fiche Dolibarr avec bandeau, six onglets, pièces jointes PDF et blocs natifs Documents et derniers événements.
+- Installation des dix actions Agenda et des trois rôles internes, reprise des contacts existants et affectation automatique au fil des actions.
 - Création obligatoire d’un formulaire vierge privé avant rattachement. Conservation de la référence et des réponses manuelles. Mise à niveau sans suppression des dossiers existants.
 - Intégration du catalogue personnel V3.5, des communes, de la reprise JSON, du calcul série, de l’aperçu par page et de l’export ponctuel avec images choisies par l’opérateur.
 - Objet Consuel avec liste, fiche, référence stable, sept états, historique et protection des dossiers déposés.

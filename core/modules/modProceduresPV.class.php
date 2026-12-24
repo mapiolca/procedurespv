@@ -23,7 +23,7 @@ class modProceduresPV extends DolibarrModules
 		$this->picto = 'fa-solar-panel';
 		$this->editor_name = 'Pierre Ardoin';
 		$this->editor_url = '';
-		$this->module_parts = array('models'=>1, 'hooks'=>array('projectOverview','powerplantdocument'));
+		$this->module_parts = array('models'=>1, 'hooks'=>array('projectOverview','powerplantdocument','document','pvconsuelagenda'));
 		$this->dirs = array('/procedurespv/temp');
 		$this->config_page_url = array('setup.php@procedurespv');
 		$this->depends = array('modProjet', 'modSociete', 'modPowerPlantPV');
@@ -33,13 +33,35 @@ class modProceduresPV extends DolibarrModules
 		$this->tabs = array(
 			'project:+pvconsuel:PVConsuel:procedurespv@procedurespv:$user->hasRight("procedurespv","consuel","read") && isModEnabled("powerplantpv") && !$user->socid:/procedurespv/project/consuel.php?id=__ID__',
 		);
+		$menu = array(
+			'type'=>'left', 'mainmenu'=>'powerplantpv', 'langs'=>'procedurespv@procedurespv',
+			'enabled'=>'isModEnabled("procedurespv") && isModEnabled("powerplantpv") && isModEnabled("project")',
+			'target'=>'', 'user'=>0, 'object'=>'Consuel',
+		);
+		$read = '$user->hasRight("procedurespv","consuel","read") && ($user->hasRight("projet","lire") || $user->hasRight("projet","all","lire"))';
+		$write = $read.' && $user->hasRight("procedurespv","consuel","write")';
 		$this->menu = array(array(
-			'fk_menu'=>'fk_mainmenu=project', 'type'=>'left', 'mainmenu'=>'project',
-			'leftmenu'=>'pvconsuel', 'titre'=>'PVDossiers', 'url'=>'/procedurespv/consuel/list.php',
-			'langs'=>'procedurespv@procedurespv', 'position'=>1100,
-			'enabled'=>'isModEnabled("procedurespv") && isModEnabled("powerplantpv")', 'perms'=>'$user->hasRight("procedurespv","consuel","read")',
-			'target'=>'', 'user'=>0,
-		));
+			'fk_menu'=>'fk_mainmenu=powerplantpv', 'leftmenu'=>'pvconsuel',
+			'titre'=>'PVConsuel', 'url'=>'/procedurespv/consuel/list.php', 'position'=>1100,
+			'prefix'=>img_picto('', 'fa-file-contract', 'class="paddingright pictofixedwidth valignmiddle"'), 'perms'=>$read,
+		) + $menu);
+		foreach (array(
+			'new'=>array('PVNewConsuel','blank',$write),
+			'list'=>array('PVConsuelList','list',$read),
+			'stats'=>array('PVConsuelStats','stats',$read),
+			'library'=>array('PVLibrary','library',$write),
+		) as $key=>[$title,$page,$permission]) {
+			$this->menu[] = array(
+				'fk_menu'=>'fk_mainmenu=powerplantpv,fk_leftmenu=pvconsuel', 'leftmenu'=>'pvconsuel_'.$key,
+				'titre'=>$title, 'url'=>'/procedurespv/consuel/'.$page.'.php',
+				'position'=>1100 + count($this->menu), 'perms'=>$permission,
+			) + $menu;
+		}
+		// Keep the shortcut for users working from Projects.
+		$this->menu[] = array(
+			'fk_menu'=>'fk_mainmenu=project', 'mainmenu'=>'project', 'leftmenu'=>'pvconsuel_project',
+			'titre'=>'PVDossiers', 'url'=>'/procedurespv/consuel/list.php', 'position'=>1120, 'perms'=>$read,
+		) + $menu;
 		$this->rights = array();
 		// 1-14 remain reserved for the previous connection workflow.
 		$r = 0;
@@ -83,6 +105,7 @@ class modProceduresPV extends DolibarrModules
 		$this->db->free($columns);
 		try {
 			(new Consuel($this->db))->migrateDrafts((int) $conf->entity);
+			PvConsuelLifecycle::install($this->db, (int) $conf->entity);
 		} catch (Throwable $e) {
 			$this->error = $e->getMessage();
 			return -1;

@@ -30,6 +30,55 @@ class ActionsProceduresPV
 		}
 	}
 
+	/** Authorize only attachments of an accessible dossier, never template files. */
+	public function checkSecureAccess($parameters, &$object, &$action, $hookmanager)
+	{
+		global $db, $conf;
+		if (($parameters['modulepart'] ?? '') !== 'procedurespv') {
+			return 0;
+		}
+		$this->results = array('accessallowed'=>0);
+		$actor = $parameters['fuser'];
+		$file = $parameters['original_file'];
+		$item = new Consuel($db);
+		if (!isModEnabled('procedurespv') || !isModEnabled('powerplantpv') || !isModEnabled('project')
+			|| (int) $parameters['entity'] !== (int) $conf->entity || !empty($actor->socid)
+			|| !$actor->hasRight('procedurespv','consuel','read') || !$actor->hasRight('procedurespv','consuel','export')
+			|| (!$actor->hasRight('projet','lire') && !$actor->hasRight('projet','all','lire'))
+			|| !preg_match('~/((?:CSL-)[0-9]+)/[A-Za-z0-9_-]+\.pdf$~D', $file, $ref)
+			|| $item->fetch(0, $ref[1]) <= 0) {
+			return 1;
+		}
+		try {
+			if ($file !== pvConsuelAttachmentDir($item).'/'.basename($file) || !is_file($file) || is_link($file)) {
+				return 1;
+			}
+			if ($item->fk_project) {
+				$project = new Project($db);
+				if ($project->fetch($item->fk_project) <= 0 || !Consuel::allowed($project, $actor)
+					|| ($item->fk_plant && !isset(PvConsuelSources::visiblePlants($db, $project, $actor)[$item->fk_plant]))) {
+					return 1;
+				}
+			} elseif ($item->fk_user_creat !== (int) $actor->id || !$actor->hasRight('procedurespv','consuel','write') || $item->status !== Consuel::DRAFT) {
+				return 1;
+			}
+			$this->results['accessallowed'] = 1;
+		} catch (Throwable $e) {
+			return 1;
+		}
+		return 1;
+	}
+
+	/** In the full agenda there is no shortlist count to display. */
+	public function showActionsLoadFicheTitre($parameters, &$object, &$action, $hookmanager)
+	{
+		global $langs;
+		if (($parameters['typeelement'] ?? '') === PvConsuelLifecycle::ELEMENT && in_array('pvconsuelagenda', explode(':', $parameters['context']), true)) {
+			$parameters['title'] = $langs->trans('PVAgenda');
+		}
+		return 0;
+	}
+
 	public function completeListOfReferent($parameters, &$object, &$action, $hookmanager)
 	{
 		global $user;

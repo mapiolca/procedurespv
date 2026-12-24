@@ -105,7 +105,7 @@ try {
 			$draft->save($project, $plant, $model, $user, $saved['revision'], $values, $source->files, $selected, false, $roles, $source, $documents, $id);
 			pvConsuelPreferences($values);
 			setEventMessages($langs->trans('PVLinked'), null, 'mesgs');
-			header('Location: '.dol_buildpath('/procedurespv/project/consuel.php', 1).'?id='.$target.'&plant='.$plant.'&model='.$model);
+			header('Location: '.dol_buildpath('/procedurespv/project/consuel.php', 1).'?id='.$target.'&plant='.$plant.'&model='.$model.'&fromconsuel=1');
 			exit;
 		}
 	}
@@ -118,9 +118,8 @@ try {
 }
 $form = new Form($db);
 llxHeader('', $langs->trans('PVNew'), '', '', 0, 0, array('/procedurespv/js/consuel.js'), array('/procedurespv/js/consuel.css'));
-print load_fiche_titre($ready ? $dossier->ref.' · '.PvConsuelForm::MODELS[$model] : $langs->trans('PVNew'), '', 'fa-solar-panel');
-print pvConsuelToolbar();
 if (!$ready) {
+	print load_fiche_titre($langs->trans('PVNewConsuel'), '', 'fa-file-contract');
 	print '<form method="post" action="'.$url.'"><input type="hidden" name="token" value="'.newToken().'">'
 		.'<input type="hidden" name="action" value="create"><input type="hidden" name="entitycheck" value="'.(int) $conf->entity.'">';
 	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('PVModel').'</th><th>'.$langs->trans('PVUse').'</th></tr>';
@@ -138,7 +137,10 @@ if (!$ready) {
 	$source = (object) array('products'=>array(), 'values'=>array(), 'commercial'=>array(), 'inventorySource'=>'');
 	$fileOptions = $selected = $roles = array();
 	$object = $dossier;
+	$inConsuel = true;
+	pvConsuelBanner($dossier, 'worksheet', null, $saved);
 	require __DIR__.'/../lib/worksheet.inc.php';
+	print dol_get_fiche_end();
 }
 llxFooter();
 $db->close();

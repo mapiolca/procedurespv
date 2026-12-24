@@ -181,6 +181,8 @@ final class PvConsuelDraft
 					}
 				}
 			}
+			$dossier->revision++;
+			PvConsuelLifecycle::notify($dossier, $blankId ? 'LINK' : 'MODIFY', $actor, $project);
 			if (!$db->commit()) {
 				throw new RuntimeException('PVDatabase');
 			}
