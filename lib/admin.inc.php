@@ -48,16 +48,37 @@ if ($section === 'setup' && !$action && GETPOSTISSET('specimen')) {
 		setEventMessages($langs->trans('PVGenerationError'), null, 'errors');
 	}
 }
-if (in_array($action, array('setmod','updateMask','set','del','setdoc','unsetdoc'), true)) {
-	if (!$canConfigure || $section !== 'setup' || $_SERVER['REQUEST_METHOD'] !== 'POST' || !currentToken()
-		|| !hash_equals(currentToken(), GETPOST('token', 'alpha', 2)) || GETPOSTINT('entitycheck', 2) !== (int) $conf->entity) {
+$ajaxAction = GETPOST('modelajax', 'aZ09', 1);
+if ($ajaxAction || in_array($action, array('setmod','updateMask','set','del','setdoc','unsetdoc'), true)) {
+	$post = $_SERVER['REQUEST_METHOD'] === 'POST';
+	$method = $post ? 2 : 1;
+	// Native setConstant/delConstant send a model name and a binary operation.
+	$operations = array('setmod'=>'set', 'set'=>'set', 'del'=>'del', 'setdoc'=>'set', 'unsetdoc'=>'del');
+	if (!$canConfigure || $section !== 'setup' || !currentToken()
+		|| !hash_equals(currentToken(), GETPOST('token', 'alpha', $method))
+		|| GETPOSTINT($ajaxAction ? 'entity' : 'entitycheck', $method) !== (int) $conf->entity
+		|| ($ajaxAction && (!isset($operations[$ajaxAction]) || $operations[$ajaxAction] !== GETPOST('action', 'aZ09', 2)))
+		|| (!$post && ($ajaxAction || $action === 'updateMask' || $_SERVER['REQUEST_METHOD'] !== 'GET'))) {
+		if ($ajaxAction) {
+			http_response_code(403);
+			exit;
+		}
 		accessforbidden();
 	}
+	$name = GETPOST($ajaxAction ? 'name' : 'value', 'aZ09', $method);
 	try {
-		pvUpdateConsuelModel($db, (int) $conf->entity, $action, GETPOST('value', 'aZ09', 2));
+		pvUpdateConsuelModel($db, (int) $conf->entity, $ajaxAction ?: $action, $name);
 		setEventMessages($langs->trans('SetupSaved'), null, 'mesgs');
 	} catch (Throwable $e) {
 		setEventMessages($langs->trans($e->getMessage() === 'PVNumberError' ? 'PVNumberError' : 'PVSetupError'), null, 'errors');
+		if ($ajaxAction) {
+			http_response_code(400);
+			exit;
+		}
+	}
+	if ($ajaxAction) {
+		http_response_code(204);
+		exit;
 	}
 	header('Location: '.$root.'setup.php');
 	exit;
@@ -83,7 +104,8 @@ $tabs = array();
 foreach (array('setup'=>'Setup','compatibility'=>'PVCompatibility','about'=>'About') as $key=>$label) {
 	$tabs[] = array($root.$key.'.php', $langs->trans($label), $key);
 }
-llxHeader('', $langs->trans('PVConsuel'));
+$scripts = ($section === 'setup' && $canConfigure && !empty($conf->use_javascript_ajax)) ? array('/procedurespv/js/consuel-models.js') : array();
+llxHeader('', $langs->trans('PVConsuel'), '', '', 0, 0, $scripts);
 print load_fiche_titre($langs->trans('Module450009Name'), '<a href="'.DOL_URL_ROOT.'/admin/modules.php?search_keyword=procedurespv">'.$langs->trans('BackToModuleList').'</a>', $info->picto);
 print dol_get_fiche_head($tabs, $section, $langs->trans('Module450009Name'), -1, $info->picto);
 if ($section === 'setup') {

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-if (isset($_GET['specimen']) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+if (isset($_GET['specimen']) || isset($_GET['modelajax'])) {
 	define('NOTOKENRENEWAL', 1);
 }
 define('CSRFCHECK_WITH_TOKEN', 1);

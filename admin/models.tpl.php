@@ -11,15 +11,18 @@ $hidden = static function (string $action, string $name) use ($conf): string {
 	return '<input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="'.$action.'">'
 		.'<input type="hidden" name="entitycheck" value="'.((int) $conf->entity).'"><input type="hidden" name="value" value="'.$name.'">';
 };
-$toggle = static function (string $name, bool $on, string $action, bool $default = false) use ($setupUrl, $hidden, $langs, $canConfigure): string {
+$toggle = static function (string $name, bool $on, string $action, bool $default = false) use ($setupUrl, $langs, $canConfigure, $conf, $user): string {
 	$title = $langs->trans($on ? 'Enabled' : 'Disabled');
 	$picto = img_picto($title, ($default ? '' : 'switch_').($on ? 'on' : 'off'));
 	if (!$canConfigure || !$action) {
 		return $picto;
 	}
 	$hint = $langs->trans($default ? ($on ? 'PVUnsetDefault' : 'PVSetDefault') : ($on ? 'Disable' : 'Enable'));
-	return '<form class="inline-block" action="'.$setupUrl.'" method="post">'.$hidden($action, $name)
-		.'<button type="submit" class="cursorpointer" style="border:0;background:transparent;padding:0" title="'.dol_escape_htmltag($hint).'" aria-label="'.dol_escape_htmltag($hint.' '.$name).'">'.$picto.'</button></form>';
+	// Same model links and pictograms as the native proposal setup. Keep the link for non-AJAX clients.
+	$url = $setupUrl.'?action='.$action.'&value='.urlencode($name).'&entitycheck='.(int) $conf->entity.'&token='.newToken();
+	$ajax = !empty($conf->use_javascript_ajax) ? ' data-consuel-model="'.$name.'" data-userid="'.(int) $user->id.'"' : '';
+	return '<a class="reposition" href="'.dol_escape_htmltag($url).'"'.$ajax
+		.' title="'.dol_escape_htmltag($hint).'" aria-label="'.dol_escape_htmltag($hint.' '.$name).'">'.$picto.'</a>';
 };
 $heading = static function (string $key, array $columns) use ($langs): void {
 	print load_fiche_titre($langs->trans($key).' – '.$langs->trans('PVConsuel'), '', '');
