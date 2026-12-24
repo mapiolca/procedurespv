@@ -6,17 +6,25 @@ require_once __DIR__.'/../class/consuel.class.php';
 require_once __DIR__.'/../class/pvconsuelsources.class.php';
 
 /** Apply the same project/third-party policy on every entry point, including hooks. */
-function pvConsuelRows(int $projectId = 0, int $plant = 0, int $status = -1, string $search = ''): array
+function pvConsuelRows(int $projectId = 0, int $plant = 0, int $status = -1, string $search = '', array $list = array()): array
 {
 	global $db, $user, $langs, $conf;
 	$langs->loadLangs(array('procedurespv@procedurespv', 'projects'));
 	if (!isModEnabled('procedurespv') || !isModEnabled('powerplantpv') || !isModEnabled('project') || !empty($user->socid) || !$user->hasRight('procedurespv','consuel','read')) {
 		return array();
 	}
-	$sql = 'SELECT c.rowid, c.entity, c.ref, c.status, c.date_creation, c.fk_user_creat, f.fk_project, f.fk_plant, f.form_code, f.revision'.($search !== '' ? ', f.answers' : '').' FROM '.MAIN_DB_PREFIX.'pvproc_consuel c'
-		.' INNER JOIN '.MAIN_DB_PREFIX.'pvproc_project_form f ON f.rowid=c.rowid AND f.entity=c.entity'
+	$table = MAIN_DB_PREFIX.'pvproc_project_form';
+	$extra = $join = $where = '';
+	$order = ' ORDER BY c.rowid DESC';
+	if ($list) {
+		[$table, $extra, $where, $order] = pvConsuelListSql($list['filters'], $list['sortfield'], $list['sortorder'], $list['details']);
+		$join = ' LEFT JOIN '.MAIN_DB_PREFIX.'projet pr ON pr.rowid=f.fk_project AND pr.entity=c.entity';
+	}
+	$sql = 'SELECT c.rowid, c.entity, c.ref, c.status, c.date_creation, c.fk_user_creat, f.fk_project, f.fk_plant, f.form_code, f.revision'
+		.$extra.($search !== '' ? ', f.answers' : '').' FROM '.MAIN_DB_PREFIX.'pvproc_consuel c'
+		.' INNER JOIN '.$table.' f ON f.rowid=c.rowid AND f.entity=c.entity'.$join
 		.' WHERE c.entity='.(int) $conf->entity.($projectId ? ' AND f.fk_project='.$projectId : '')
-		.($plant ? ' AND f.fk_plant='.$plant : '').($status >= 0 ? ' AND c.status='.$status : '').' ORDER BY c.rowid DESC';
+		.($plant ? ' AND f.fk_plant='.$plant : '').($status >= 0 ? ' AND c.status='.$status : '').$where.$order;
 	$res = $db->query($sql);
 	if (!$res) {
 		setEventMessages($langs->trans('PVDatabase'), null, 'errors');
@@ -56,7 +64,11 @@ function pvConsuelRows(int $projectId = 0, int $plant = 0, int $status = -1, str
 				continue;
 			}
 		}
-		$rows[] = array($item, $project, $plants[$id][$item->fk_plant] ?? null);
+		$entry = array($item, $project, $plants[$id][$item->fk_plant] ?? null);
+		if ($list) {
+			$entry[] = array('f.client'=>$row->client ?? '', 'f.commune'=>$row->commune ?? '');
+		}
+		$rows[] = $entry;
 	}
 	$db->free($res);
 	return $rows;

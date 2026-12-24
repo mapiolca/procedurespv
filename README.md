@@ -2,9 +2,15 @@
 
 Version **1.0.0** de la branche `feat/consuel-projet`. Dans **Centrales → Consuel**, choisir **Nouveau consuel**, puis le modèle. Le raccourci **Projets → Dossiers Consuel** ouvre la même liste. Ce choix crée un brouillon privé numéroté sans projet, centrale, pièce jointe ni réponse. La liste permet de rechercher par référence, projet, modèle, client ou commune et de filtrer par état, formulaire et année de création. Les statistiques reprennent les mêmes droits et permettent d’ouvrir les listes filtrées. Le technicien relit le dossier et conserve la responsabilité du cas et des valeurs renseignées. Le module ne signe rien automatiquement, ne délivre aucun visa et ne transmet rien au Consuel.
 
+## Filtrer et trier les consuels
+
+Saisir les critères au-dessus des en-têtes puis cliquer sur la loupe. La croix efface les critères. Le filtre **Projet** recherche la référence et le titre du projet. Le filtre **Date création** permet de choisir une année. Le sélecteur de colonnes de Dolibarr permet aussi d’afficher **Client** et **Commune du chantier** et mémorise le choix par utilisateur.
+
+Cliquer sur un en-tête pour trier les résultats, puis recliquer pour inverser l’ordre. Le tri porte sur tous les dossiers accessibles avant pagination. La colonne **Documents de travail** regroupe les liens de téléchargement.
+
 ## Accéder aux statistiques Consuel
 
-Sur Dolibarr 20 à 23, ouvrir **Consuel → Statistiques des consuels** dans le menu gauche. À partir de Dolibarr 24, ouvrir **Liste des consuels** et cliquer sur l’icône du graphique en haut à droite. L’icône de liste permet de revenir aux dossiers. La recherche, l’état, le formulaire et l’année sont conservés entre ces deux vues. Les statistiques portent sur tous les résultats accessibles, quelle que soit la pagination.
+Sur Dolibarr 20 à 23, ouvrir **Consuel → Statistiques des consuels** dans le menu gauche. À partir de Dolibarr 24, ouvrir **Liste des consuels** et cliquer sur l’icône du graphique en haut à droite. L’icône de liste permet de revenir aux dossiers avec les filtres, le tri et la taille de page choisis. Les statistiques portent sur tous les résultats accessibles, quelle que soit la pagination.
 
 Recharger **Procédures PV** après la mise à jour du module ou le passage à Dolibarr 24 pour actualiser les entrées de menu enregistrées par Dolibarr.
 

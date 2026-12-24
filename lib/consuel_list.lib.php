@@ -24,38 +24,93 @@ function pvConsuelListButtons(string $root, string $query, bool $stats, bool $wr
 	return $buttons;
 }
 
-/** Both views use the same accessible dossiers. Only the list is paginated. */
-function pvConsuelListData(): array
+/** The SQL keys also identify the user's saved columns. Documents are actions, not a sortable field. */
+function pvConsuelListFields(): array
 {
-	$filters = array(
-		'year'=>GETPOSTINT('year'),
-		'status'=>GETPOSTISSET('status') ? GETPOSTINT('status') : -1,
-		'model'=>GETPOST('model','aZ09'),
-		'search'=>trim(GETPOST('search','alphanohtml')),
+	return array(
+		'c.ref'=>array('label'=>'Ref', 'checked'=>1, 'filter'=>'search_ref'),
+		'pr.ref'=>array('label'=>'Project', 'checked'=>1, 'filter'=>'search_refproject'),
+		'f.client'=>array('label'=>'PVQclient', 'checked'=>0, 'filter'=>'search_client'),
+		'f.commune'=>array('label'=>'PVQcommune', 'checked'=>0, 'filter'=>'search_town'),
+		'f.form_code'=>array('label'=>'PVModel', 'checked'=>1, 'filter'=>'search_model'),
+		'c.date_creation'=>array('label'=>'DateCreation', 'checked'=>1, 'filter'=>'search_year', 'css'=>'center '),
+		'c.status'=>array('label'=>'Status', 'checked'=>1, 'filter'=>'search_status', 'css'=>'center '),
+		'documents'=>array('label'=>'PVGenerated', 'checked'=>1),
 	);
-	$rows = pvConsuelRows(0, 0, $filters['status'], $filters['search']);
-	$years = pvConsuelYears($rows);
-	if ($filters['year']) {
-		$years[$filters['year']] = $filters['year'];
-	}
-	$rows = array_filter($rows, static function ($row) use ($filters) {
-		return (!$filters['year'] || (int) dol_print_date($row[0]->date_creation, '%Y') === $filters['year'])
-			&& (!$filters['model'] || $row[0]->form_code === $filters['model']);
-	});
-	return array($rows, $filters, $years);
 }
 
-function pvConsuelListFilters(string $url, array $filters, array $years): void
+function pvConsuelListSort(string $field, string $order): array
+{
+	$fields = pvConsuelListFields();
+	return array(isset($fields[$field]['filter']) ? $field : 'c.date_creation', strtoupper($order) === 'ASC' ? 'ASC' : 'DESC');
+}
+
+function pvConsuelListFilters(bool $clear): array
+{
+	if ($clear) {
+		return array();
+	}
+	// Preserve bookmarks created before the column filters were introduced.
+	$filters = array();
+	foreach (array('search_ref','search_refproject','search_client','search_town','search_all') as $key) {
+		$text = trim(GETPOST($key === 'search_all' && !GETPOSTISSET($key) ? 'search' : $key, 'alphanohtml'));
+		if ($text !== '') {
+			$filters[$key] = $text;
+		}
+	}
+	$status = GETPOST(GETPOSTISSET('search_status') ? 'search_status' : 'status', 'alpha');
+	if (isset(Consuel::LABELS[$status])) {
+		$filters['search_status'] = (int) $status;
+	}
+	$model = GETPOST(GETPOSTISSET('search_model') ? 'search_model' : 'model', 'aZ09');
+	if (isset(PvConsuelForm::MODELS[$model])) {
+		$filters['search_model'] = $model;
+	}
+	$year = GETPOSTINT(GETPOSTISSET('search_year') ? 'search_year' : 'year');
+	if ($year > 0) {
+		$filters['search_year'] = $year;
+	}
+	return $filters;
+}
+
+/** Use the worksheet's two text values only when the corresponding columns are needed. */
+function pvConsuelListSql(array $filters, string $sortfield, string $sortorder, bool $details): array
+{
+	global $db;
+	[$field, $order] = pvConsuelListSort($sortfield, $sortorder);
+	$table = MAIN_DB_PREFIX.'pvproc_project_form';
+	$details = $details || isset($filters['search_client']) || isset($filters['search_town']) || in_array($field, array('f.client','f.commune'), true);
+	if ($details) {
+		// JSON_UNQUOTE alone has binary collation. Use the connection's normal text comparison.
+		$table = "(SELECT w.*, CAST(CASE WHEN JSON_VALID(w.answers) THEN JSON_UNQUOTE(JSON_EXTRACT(w.answers, '$.client')) END AS CHAR) AS client,"
+			." CAST(CASE WHEN JSON_VALID(w.answers) THEN JSON_UNQUOTE(JSON_EXTRACT(w.answers, '$.commune')) END AS CHAR) AS commune FROM ".$table." w)";
+	}
+	$where = '';
+	foreach (array('search_ref'=>'c.ref', 'search_refproject'=>array('pr.ref','pr.title'), 'search_client'=>'f.client', 'search_town'=>'f.commune') as $key=>$columns) {
+		if (isset($filters[$key])) {
+			$where .= natural_search($columns, $filters[$key]);
+		}
+	}
+	if (isset($filters['search_model'])) {
+		$where .= " AND f.form_code='".$db->escape($filters['search_model'])."'";
+	}
+	// A stable secondary key avoids duplicated or skipped rows at page boundaries.
+	return array($table, $details ? ', f.client, f.commune' : '', $where, $db->order($field.',c.rowid', $order.',DESC'));
+}
+
+function pvConsuelColumnFilter(string $name, array $filters, array $years, string $label): string
 {
 	global $langs;
-	$options = array(-1=>$langs->trans('All'));
-	foreach (Consuel::LABELS as $key=>$name) {
-		$options[$key] = $langs->trans($name);
+	$value = $filters[$name] ?? '';
+	if ($name === 'search_status') {
+		return Form::selectarray($name, Consuel::LABELS, $filters[$name] ?? -1, -1, 0, 0, '', 1, 0, 0, '', 'search_status width100 onrightofpage');
 	}
-	print '<div class="liste_titre center">';
-	print '<input class="flat minwidth300" name="search" value="'.dol_escape_htmltag($filters['search']).'" placeholder="'.$langs->trans('PVSearch').'"> ';
-	print $langs->trans('Status').' '.Form::selectarray('status', $options, $filters['status']).' ';
-	print $langs->trans('PVModel').' '.Form::selectarray('model', array(''=>$langs->trans('All')) + PvConsuelForm::MODELS, $filters['model']).' ';
-	print $langs->trans('PVYear').' '.Form::selectarray('year', $years, $filters['year']);
-	print ' <button class="button">'.$langs->trans('Search').'</button> <a href="'.$url.'">'.$langs->trans('Reset').'</a></div>';
+	if ($name === 'search_model') {
+		return Form::selectarray($name, PvConsuelForm::MODELS, $value, 1, 0, 0, '', 0, 0, 0, '', 'width100');
+	}
+	if ($name === 'search_year') {
+		return Form::selectarray($name, $years, $value, 0, 0, 0, '', 0, 0, 0, '', 'width75');
+	}
+	$width = in_array($name, array('search_ref','search_refproject'), true) ? 'maxwidth50' : 'maxwidth100';
+	return '<input class="flat '.$width.'" type="text" name="'.$name.'" aria-label="'.dol_escape_htmltag($langs->trans($label)).'" value="'.dol_escape_htmltag($value).'">';
 }

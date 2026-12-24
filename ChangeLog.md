@@ -2,6 +2,7 @@
 
 ## 1.0.0 — Recette Consuel
 
+- Filtres de colonne, tris et sélecteur de colonnes natifs sur la liste Consuel. Conservation des critères entre les pages et lors du retour des statistiques.
 - Accès aux statistiques Consuel par le menu gauche jusqu’à Dolibarr 23 et par le bouton natif de la liste à partir de la version 24. Les deux vues partagent les mêmes filtres.
 - Configuration des deux modèles de numérotation et de quatre modèles PDF dans Dolibarr. Choix par entité et par fiche, spécimens et indexation des copies validées dans la GED.
 - Références provisoires et boutons successifs de validation, modification, dépôt, correction et clôture. Archivage de chaque version validée avec PDF, ZIP, motif, justificatif et intervenants.

@@ -60,7 +60,28 @@ function dolGetButtonTitle($label, $help, $icon, $url, $id = '', $status = 1, $p
 }
 function dolGetButtonTitleSeparator() { return '/'; }
 
-$query = 'year=2026&status=0&model=c5&search=Test+PV';
+function GETPOST($name, $type) { return $_GET[$name] ?? ''; }
+function GETPOSTISSET($name) { return isset($_GET[$name]); }
+function GETPOSTINT($name) { return (int) ($_GET[$name] ?? 0); }
+
+$_GET = array('year'=>'2026', 'status'=>'0', 'model'=>'c5', 'search'=>'Test PV');
+$filters = pvConsuelListFilters(false);
+verify($filters === array('search_all'=>'Test PV','search_status'=>0,'search_model'=>'c5','search_year'=>2026), 'legacy filters preserve draft zero');
+$_GET = array('search_ref'=>'  CSL  ', 'search_refproject'=>'P26', 'search_client'=>'Dupont', 'search_town'=>'Tours', 'search_status'=>'1', 'search_year'=>'2026', 'search_model'=>'c22');
+verify(pvConsuelListFilters(false) === array('search_ref'=>'CSL','search_refproject'=>'P26','search_client'=>'Dupont','search_town'=>'Tours','search_status'=>1,'search_model'=>'c22','search_year'=>2026), 'native filters combined');
+verify(pvConsuelListFilters(true) === array(), 'remove all search criteria');
+$_GET = array('search_status'=>'-1', 'search_model'=>'-1', 'search_year'=>'0');
+verify(pvConsuelListFilters(false) === array(), 'all statuses, models and years');
+$_GET = array('search_status'=>'invalid', 'search_model'=>'unknown');
+verify(pvConsuelListFilters(false) === array(), 'unknown status does not become draft');
+$_GET = array();
+foreach (array('c.ref','pr.ref','f.form_code','f.client','f.commune','c.date_creation','c.status') as $field) {
+	verify(pvConsuelListSort($field, 'asc') === array($field,'ASC') && pvConsuelListSort($field, 'desc') === array($field,'DESC'), 'sort by '.$field);
+}
+foreach (array('','documents','c.status,c.ref','f.answers') as $field) {
+	verify(pvConsuelListSort($field, 'unknown') === array('c.date_creation','DESC'), 'reject unsupported sort');
+}
+$query = http_build_query($filters + array('sortfield'=>'pr.ref','sortorder'=>'ASC','limit'=>10));
 foreach (array('20.0.4','23.0.0','23.0.9') as $version) {
 	verify(!pvConsuelStatsInList($version), 'statistics remain in the menu on '.$version);
 	verify(pvConsuelListButtons('/', $query, false, false, $version) === '', 'legacy reader list');

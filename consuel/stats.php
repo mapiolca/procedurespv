@@ -4,20 +4,14 @@ define('PV_CONSUEL_ENTRY', 'stats');
 require __DIR__.'/bootstrap.inc.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/dolgraph.class.php';
 
-require_once __DIR__.'/../lib/consuel_list.lib.php';
-[$rows, $filters, $years] = pvConsuelListData();
-$buttons = pvConsuelListButtons($root, http_build_query($filters), true, $user->hasRight('procedurespv','consuel','write'));
+require __DIR__.'/list.inc.php';
 $counts = array('status'=>array_fill_keys(array_keys(Consuel::LABELS), 0), 'model'=>array_fill_keys(array_keys(PvConsuelForm::MODELS), 0));
 foreach ($rows as [$item]) {
 	$counts['status'][$item->status]++;
 	$counts['model'][$item->form_code]++;
 }
-$total = array_sum($counts['status']);
-llxHeader('', $langs->trans('PVConsuelStats'));
-print load_fiche_titre($langs->trans('PVConsuelStats'), $buttons, 'stats');
-print '<form method="get" action="'.$root.'stats.php">';
-pvConsuelListFilters($root.'stats.php', $filters, $years);
-print '</form>';
+llxHeader('', $title);
+require __DIR__.'/tpl/list.tpl.php';
 print '<p class="opacitymedium">'.$langs->trans('PVStatsScope').'</p><div class="fichecenter">';
 foreach ($counts as $dimension=>$distribution) {
 	$byStatus = $dimension === 'status';
@@ -29,7 +23,7 @@ foreach ($counts as $dimension=>$distribution) {
 		$label = $byStatus ? $langs->trans(Consuel::LABELS[$key]) : PvConsuelForm::MODELS[$key];
 		if ($count) {
 			$data[] = array($label, $count);
-			$link = $root.'list.php?'.dol_escape_htmltag(http_build_query(array($dimension=>$key) + $filters));
+			$link = $root.'list.php?'.dol_escape_htmltag(http_build_query(array('search_'.$dimension=>$key) + $viewParams));
 			$label = '<a href="'.$link.'">'.$label.'</a>';
 		}
 		print '<tr class="oddeven"><td>'.$label.'</td><td class="right">'.$count.'</td>'
