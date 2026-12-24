@@ -118,7 +118,7 @@ class ActionsProceduresPV
 		$rows = $this->rows[$object->id] ??= pvConsuelRows((int) $object->id);
 		$title = $langs->trans('PVDossiers');
 		$this->resprints = $detail
-			? '<a id="table_procedurespv_consuel"></a>'.load_fiche_titre($title).pvConsuelTable($rows)
+			? '<a id="table_procedurespv_consuel"></a>'.load_fiche_titre($title, '', '').pvConsuelTable($rows)
 			: '<tr class="oddeven"><td><a href="#table_procedurespv_consuel">'.$title.'</a></td><td class="right">'.count($rows).'</td><td></td><td></td></tr>';
 		return 1;
 	}
