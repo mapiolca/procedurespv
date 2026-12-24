@@ -28,7 +28,7 @@ if ($left) {
 } else {
 	$keys[] = 'actions';
 }
-print '<div class="div-table-responsive"><table class="tagtable liste">';
+print '<div class="'.($stats ? 'div-table-responsive-no-min' : 'div-table-responsive').'"><table class="tagtable liste">';
 print '<tr class="liste_titre_filter">';
 foreach ($keys as $key) {
 	$field = $columns[$key] ?? array();

@@ -10,7 +10,7 @@ $contextpage = 'procedurespvconsuellist';
 $url = $root.PV_CONSUEL_ENTRY.'.php';
 $form = new Form($db);
 $action = 'list';
-$changingColumns = $_SERVER['REQUEST_METHOD'] === 'POST' && GETPOST('formfilteraction', 'alphanohtml') === 'listafterchangingselectedfields';
+$changingColumns = !$stats && $_SERVER['REQUEST_METHOD'] === 'POST' && GETPOST('formfilteraction', 'alphanohtml') === 'listafterchangingselectedfields';
 if ($changingColumns) {
 	require DOL_DOCUMENT_ROOT.'/core/actions_changeselectedfields.inc.php';
 }
@@ -38,6 +38,8 @@ foreach ($arrayfields as $key=>$column) {
 	}
 }
 if ($stats) {
+	// Reuse the list preferences, but keep the column chooser on the list itself.
+	$selectedfields = '';
 	unset($arrayfields['documents']);
 }
 $columns = array_filter($arrayfields, static fn($column)=>!empty($column['checked']));
