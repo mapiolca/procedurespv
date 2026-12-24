@@ -350,3 +350,4 @@ PVQpanneau_isc=Isc STC (A)
 PVTransfer=Apply after checking
 PVSTC=Series voltage uses Voc STC × modules in series. Check temperature, parallel strings and applicable factors before applying these values to maximum ratings.
 PVSearch=Reference, project, form, customer or town
+PVDraftProject=This project is a draft. Choose a validated project to link. Your form stays private.

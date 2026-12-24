@@ -34,6 +34,13 @@ class ActionsProceduresPV
 	{
 		global $user;
 		$this->results = array();
+		// JPSun's forecast hook uses a relative include which fails on some
+		// alternative document roots. Load its own helper before the profit loop.
+		if ($object instanceof Project && class_exists('ActionsJpsun', false)
+			&& getDolGlobalInt('JPSUN_PROJECT_SHOW_FORECAST_PROFIT_BOARD')
+			&& !function_exists('printForecastProfitBoard') && is_readable(dol_buildpath('/jpsun/lib/jpsun.lib.php', 0))) {
+			dol_include_once('/jpsun/lib/jpsun.lib.php');
+		}
 		if (isModEnabled('powerplantpv') && $object instanceof Project && Consuel::allowed($object, $user)) {
 			$this->results[Consuel::TYPE] = array('name'=>'PVDossiers', 'title'=>'PVDossiers', 'class'=>'Consuel',
 				'table'=>null, 'datefieldname'=>'', 'lang'=>'procedurespv@procedurespv', 'test'=>true);

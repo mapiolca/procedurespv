@@ -55,6 +55,12 @@ try {
 				accessforbidden();
 			}
 			restrictedArea($user, 'projet', $target, 'projet&project');
+			// Match FormProjets, which disables unvalidated projects.
+			if ((int) $project->status === 0) {
+				$target = 0;
+				$plant = 0;
+				throw new RuntimeException('PVDraftProject');
+			}
 			$plants = PvConsuelSources::visiblePlants($db, $project, $user);
 			if ($plant && !isset($plants[$plant])) {
 				$plant = 0;
@@ -108,7 +114,7 @@ try {
 	if ($key === 'PVAccess') {
 		accessforbidden();
 	}
-	setEventMessages($langs->trans(in_array($key, array('PVConflict','PVInvalid','PVExceptionError','PVChoosePlant','PVChooseProject','PVAlreadyLinked','PVDatabase'), true) ? $key : 'PVFailure'), null, 'errors');
+	setEventMessages($langs->trans(in_array($key, array('PVConflict','PVInvalid','PVExceptionError','PVChoosePlant','PVChooseProject','PVDraftProject','PVAlreadyLinked','PVDatabase'), true) ? $key : 'PVFailure'), null, 'errors');
 }
 $form = new Form($db);
 llxHeader('', $langs->trans('PVNew'), '', '', 0, 0, array('/procedurespv/js/consuel.js'), array('/procedurespv/js/consuel.css'));

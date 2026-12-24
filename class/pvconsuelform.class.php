@@ -28,7 +28,8 @@ final class PvConsuelForm
 		if (!isset(self::MODELS[$model])) {
 			throw new InvalidArgumentException('PVInvalid');
 		}
-		return json_decode((string) file_get_contents(__DIR__.'/../resources/sc-'.$model.'.json'), true, 16, JSON_THROW_ON_ERROR);
+		static $models = array();
+		return $models[$model] ??= json_decode((string) file_get_contents(__DIR__.'/../resources/sc-'.$model.'.json'), true, 16, JSON_THROW_ON_ERROR);
 	}
 
 	/**

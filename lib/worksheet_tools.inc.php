@@ -10,7 +10,7 @@ if ($write) {
 	if (!$blankMode) {
 		print '<button class="button" type="button" id="pvsource">'.$langs->trans('PVRefresh').'</button> ';
 	}
-	if ($library) {
+	if (array_filter($library, static fn($entry)=>$entry['type'] !== 'town')) {
 		print '<select class="flat minwidth200" id="pvcatalog"><option value=""></option>';
 		foreach (array_values($library) as $index=>$entry) {
 			$type = $entry['type'];

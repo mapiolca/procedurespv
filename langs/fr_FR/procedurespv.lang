@@ -350,3 +350,4 @@ PVQpanneau_isc=Isc STC (A)
 PVTransfer=Reporter après vérification
 PVSTC=Le calcul série utilise Voc STC × nombre de modules en série. Vérifiez les contraintes de température, les branches en parallèle et les coefficients applicables avant de reporter ces valeurs dans les maxima.
 PVSearch=Référence, projet, modèle, client ou commune
+PVDraftProject=Ce projet est en brouillon. Choisissez un projet validé pour le rattachement. Votre fiche reste privée.
