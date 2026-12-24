@@ -132,6 +132,13 @@ final class PvConsuelVersion
 		return json_decode($row->snapshot, true, 10, JSON_THROW_ON_ERROR);
 	}
 
+	/** Only the ZIP also requires access to every annex. */
+	public static function sourcesAllowed(array $snapshot, string $kind, array $products, array $commercial, array $files): bool
+	{
+		return $kind === 'proof' || (!array_diff($snapshot['products'], $products) && !array_diff($snapshot['commercial'], $commercial)
+			&& ($kind !== 'zip' || !array_diff($snapshot['files'], $files)));
+	}
+
 	/** Enforce current access to the dossier, products and supporting files even for historical exports. */
 	public function download(int $number, string $kind, array $products, array $commercial, array $files): string
 	{
@@ -139,8 +146,7 @@ final class PvConsuelVersion
 		if (!isset($snapshot['hashes'][$kind]) || !in_array($kind, array('form','diagram','zip','proof'), true)) {
 			throw new RuntimeException('PVAccess');
 		}
-		if (($kind !== 'proof' && (array_diff($snapshot['products'], $products) || array_diff($snapshot['commercial'], $commercial)))
-			|| ($kind === 'zip' && array_diff($snapshot['files'], $files))) {
+		if (!self::sourcesAllowed($snapshot, $kind, $products, $commercial, $files)) {
 			throw new RuntimeException('PVProtected');
 		}
 		$res = $this->query('SELECT content FROM '.MAIN_DB_PREFIX.'pvproc_consuel_version_file WHERE '.$this->scope

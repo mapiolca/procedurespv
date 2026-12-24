@@ -40,7 +40,6 @@ foreach ($arrayfields as $key=>$column) {
 if ($stats) {
 	// Reuse the list preferences, but keep the column chooser on the list itself.
 	$selectedfields = '';
-	unset($arrayfields['documents']);
 }
 $columns = array_filter($arrayfields, static fn($column)=>!empty($column['checked']));
 if (!$columns) {

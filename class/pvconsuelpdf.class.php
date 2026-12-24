@@ -120,9 +120,11 @@ final class PvConsuelPdf
 		}
 	}
 
-	public static function read($db, Consuel $item, PvConsuelSources $source): array
+	/** Check the same source permissions on hover, without fetching PDF contents. */
+	public static function read($db, Consuel $item, PvConsuelSources $source, bool $metadataOnly = false): array
 	{
-		$res = $db->query('SELECT sources,technical,diagram FROM '.MAIN_DB_PREFIX.'pvproc_consuel_pdf'
+		$columns = $metadataOnly ? "technical <> '' AS technical, diagram <> '' AS diagram" : 'technical,diagram';
+		$res = $db->query('SELECT sources,'.$columns.' FROM '.MAIN_DB_PREFIX.'pvproc_consuel_pdf'
 			.' WHERE entity='.$item->entity.' AND fk_consuel='.$item->id.' AND revision<='.$item->revision);
 		if (!$res) {
 			throw new RuntimeException('PVDatabase');
@@ -135,6 +137,9 @@ final class PvConsuelPdf
 		$required = json_decode($row->sources, true, 4, JSON_THROW_ON_ERROR);
 		if (array_diff($required['products'], array_keys($source->products)) || array_diff($required['commercial'], array_keys($source->commercial))) {
 			throw new RuntimeException('PVProtected');
+		}
+		if ($metadataOnly) {
+			return array('technical'=>(bool) $row->technical, 'diagram'=>(bool) $row->diagram);
 		}
 		return array('technical'=>base64_decode($row->technical, true), 'diagram'=>base64_decode($row->diagram, true));
 	}

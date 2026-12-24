@@ -6,7 +6,13 @@ Version **1.0.0** de la branche `feat/consuel-projet`. Dans **Centrales → Cons
 
 Saisir les critères au-dessus des en-têtes puis cliquer sur la loupe. La croix efface les critères. Le filtre **Projet** recherche la référence et le titre du projet. Le filtre **Date création** permet de choisir une année. Le sélecteur de colonnes de Dolibarr permet aussi d’afficher **Client** et **Commune du chantier** et mémorise le choix par utilisateur.
 
-Cliquer sur un en-tête pour trier les résultats, puis recliquer pour inverser l’ordre. Le tri porte sur tous les dossiers accessibles avant pagination. La colonne **Documents de travail** regroupe les liens de téléchargement.
+Cliquer sur un en-tête pour trier les résultats, puis recliquer pour inverser l’ordre. Le tri porte sur tous les dossiers accessibles avant pagination.
+
+## Consulter les documents depuis une liste
+
+Avec le droit d’export, survoler ou cliquer sur le picto de téléchargement à droite de la référence. Au clavier, sélectionner le picto puis utiliser la flèche vers le bas pour ouvrir le menu et **Échap** pour le fermer. Le même picto apparaît dans les tableaux Consuel du projet et de la centrale.
+
+Le menu charge à la demande les liens du formulaire, du schéma ou de la fiche de contrôle et des PDF joints au dossier. La loupe ouvre l’aperçu natif lorsque Dolibarr le permet. Le ZIP se télécharge si le dossier est complet et les pièces accessibles. Pour un dossier validé ou déposé, les liens pointent sur la dernière version validée. Les versions antérieures et les justificatifs de correction restent dans **Afficher la version**. Sans JavaScript, le picto ouvre **Fichiers joints**.
 
 ## Accéder aux statistiques Consuel
 

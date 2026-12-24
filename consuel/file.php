@@ -1,13 +1,14 @@
 <?php
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 define('PV_CONSUEL_ENTRY', 'file');
+define('NOTOKENRENEWAL', 1);
 require __DIR__.'/bootstrap.inc.php';
 $kind = GETPOST('kind','aZ09');
 $version = GETPOSTINT('version');
-if (!$user->hasRight('procedurespv','consuel','export') || !in_array($kind, $version ? array('form','diagram','zip','proof') : array('form','diagram','zip'), true)) {
+if (!$user->hasRight('procedurespv','consuel','export') || !in_array($kind, $version ? array('form','diagram','zip','proof') : array('form','diagram','zip','menu'), true)) {
 	accessforbidden();
 }
-if (!$project && ($version || $kind !== 'form')) {
+if (!$project && ($version || !in_array($kind, array('form','menu'), true))) {
 	accessforbidden();
 }
 require_once __DIR__.'/../class/pvconsuelpdf.class.php';
@@ -20,6 +21,14 @@ try {
 		if (!$version && $versions && in_array($object->status, array(Consuel::READY, Consuel::CORRECTED, Consuel::SUBMITTED, Consuel::VISA, Consuel::REFUSED), true)) {
 			$version = (int) array_key_first($versions);
 		}
+	}
+	if ($kind === 'menu') {
+		require_once __DIR__.'/../lib/consuel_documents.lib.php';
+		$menu = pvConsuelDocumentMenu($object, $project ? $source : null, $saved, $values, $version);
+		header('Cache-Control: private, no-store');
+		header('Content-Type: application/json; charset=utf-8');
+		echo json_encode(array('html'=>$menu), JSON_THROW_ON_ERROR);
+		exit;
 	}
 	if (!$version) {
 		PvConsuelPdf::requireModels($db, $object->form_code, $kind);
@@ -66,12 +75,17 @@ try {
 		accessforbidden();
 	}
 	header('Content-Type: '.$types[$extension]);
-	header('Content-Disposition: attachment; filename="'.dol_sanitizeFileName($object->ref).($version ? '-V'.$version : '').'-'.$kind.'.'.$extension.'"');
+	$inline = in_array($kind, array('form','diagram'), true) && GETPOST('attachment','alpha') === '0';
+	header('Content-Disposition: '.($inline ? 'inline' : 'attachment').'; filename="'.dol_sanitizeFileName($object->ref).($version ? '-V'.$version : '').'-'.$kind.'.'.$extension.'"');
 	echo $bytes;
 } catch (Throwable $e) {
 	$msg = $e->getMessage();
 	if ($msg === 'PVAccess') {
 		accessforbidden();
+	}
+	if ($kind === 'menu') {
+		http_response_code(500);
+		exit;
 	}
 	setEventMessages($langs->trans(in_array($msg, array('PVConflict','PVRequired','PVSetupNeeded','PVVersionError','PVModelDisabled','PVProtected','PVSize','PVZipError'), true) ? $msg : 'PVFailure'), null, 'errors');
 	header('Location: '.$card);

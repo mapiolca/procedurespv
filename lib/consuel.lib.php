@@ -97,22 +97,56 @@ function pvConsuelFiles(Consuel $item): string
 	return implode(' &nbsp;·&nbsp; ', $links);
 }
 
+/** FormFile::getDocumentsLink only scans ref-prefixed disk files. Use the same
+ * dropdown for the protected streams and attachments with arbitrary names. */
+function pvConsuelReference(Consuel $item): string
+{
+	global $user, $langs, $conf;
+	$ref = $item->getNomUrl(1);
+	if (!$user->hasRight('procedurespv','consuel','export')) {
+		return $ref;
+	}
+	$root = dol_buildpath('/procedurespv/consuel/', 1);
+	$label = dol_escape_htmltag($langs->transnoentities('PVAttached').' '.$item->ref);
+	$card = $root.'card.php?id='.(int) $item->id.'&amp;view=documents';
+	$icon = img_picto('', 'listlight', '', 0, 0, 0, '', 'valignmiddle');
+	$link = '<a data-ajax="false" href="'.$card.'" aria-label="'.$label.'">'.$icon.'</a>';
+	if (empty($conf->use_javascript_ajax)) {
+		return $ref.' '.$link;
+	}
+	$url = $root.'file.php?id='.(int) $item->id.'&amp;kind=menu&amp;lang='.urlencode($langs->getDefaultLang());
+	return $ref.'<dl class="dropdown inline-block pvconsuel-documents" data-url="'.$url.'"><dt>'.$link.'</dt>'
+		.'<dd><div class="multichoicedoc"><ul class="ulselectedfields selectedfieldsleft" aria-live="polite">'
+		.'<li><a href="'.$card.'">'.$langs->trans('PVAttached').'</a></li></ul></div></dd></dl>';
+}
+
+function pvConsuelDocumentScript(): string
+{
+	global $conf, $user;
+	static $loaded = false;
+	if ($loaded || empty($conf->use_javascript_ajax) || !$user->hasRight('procedurespv','consuel','export')) {
+		return '';
+	}
+	$loaded = true;
+	return '<script nonce="'.getNonce().'" src="'.dol_buildpath('/procedurespv/js/consuel-documents.js', 1).'" defer></script>';
+}
+
 function pvConsuelTable(array $rows): string
 {
 	global $langs;
 	$out = '<div class="div-table-responsive-no-min"><table class="noborder centpercent"><tr class="liste_titre">';
-	foreach (array('Ref','Project','PVModel','Status','PVGenerated') as $label) {
+	foreach (array('Ref','Project','PVModel','Status') as $label) {
 		$out .= '<th>'.$langs->trans($label).'</th>';
 	}
 	$out .= '</tr>';
 	foreach ($rows as [$item,$project]) {
-		$out .= '<tr class="oddeven"><td>'.$item->getNomUrl(1).'</td><td>'.($project ? $project->getNomUrl(1) : $langs->trans('PVUnlinked')).'</td>'
-			.'<td>'.PvConsuelForm::MODELS[$item->form_code].'</td><td>'.$item->getLibStatut(5).'</td><td>'.pvConsuelFiles($item).'</td></tr>';
+		$out .= '<tr class="oddeven"><td class="nowraponall">'.pvConsuelReference($item).'</td><td>'.($project ? $project->getNomUrl(1) : $langs->trans('PVUnlinked')).'</td>'
+			.'<td>'.PvConsuelForm::MODELS[$item->form_code].'</td><td>'.$item->getLibStatut(5).'</td></tr>';
 	}
 	if (!$rows) {
-		$out .= '<tr><td class="opacitymedium" colspan="5">'.$langs->trans('None').'</td></tr>';
+		$out .= '<tr><td class="opacitymedium" colspan="4">'.$langs->trans('None').'</td></tr>';
 	}
-	return $out.'</table></div>';
+	return $out.'</table></div>'.($rows ? pvConsuelDocumentScript() : '');
 }
 
 function pvConsuelPosted(string $model, ?array &$submitted = null): array

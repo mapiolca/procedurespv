@@ -24,7 +24,7 @@ function pvConsuelListButtons(string $root, string $query, bool $stats, bool $wr
 	return $buttons;
 }
 
-/** The SQL keys also identify the user's saved columns. Documents are actions, not a sortable field. */
+/** The SQL keys also identify the user's saved columns. */
 function pvConsuelListFields(): array
 {
 	return array(
@@ -35,7 +35,6 @@ function pvConsuelListFields(): array
 		'f.form_code'=>array('label'=>'PVModel', 'checked'=>1, 'filter'=>'search_model'),
 		'c.date_creation'=>array('label'=>'DateCreation', 'checked'=>1, 'filter'=>'search_year', 'css'=>'center '),
 		'c.status'=>array('label'=>'Status', 'checked'=>1, 'filter'=>'search_status', 'css'=>'center '),
-		'documents'=>array('label'=>'PVGenerated', 'checked'=>1),
 	);
 }
 

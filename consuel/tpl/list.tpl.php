@@ -56,13 +56,12 @@ if (!$stats) {
 		print '<tr class="oddeven">';
 		foreach ($keys as $key) {
 			$value = match ($key) {
-				'c.ref' => $item->getNomUrl(1),
+				'c.ref' => pvConsuelReference($item),
 				'pr.ref' => $project ? $project->getNomUrl(1) : $langs->trans('PVUnlinked'),
 				'f.client', 'f.commune' => dol_escape_htmltag($answers[$key]),
 				'f.form_code' => PvConsuelForm::MODELS[$item->form_code],
 				'c.date_creation' => dol_print_date($item->date_creation, 'day'),
 				'c.status' => $item->getLibStatut(5),
-				'documents' => pvConsuelFiles($item),
 				'actions' => '',
 			};
 			print '<td class="'.($columns[$key]['css'] ?? '').($key === 'c.ref' ? 'nowraponall' : '').'">'.$value.'</td>';
@@ -74,3 +73,6 @@ if (!$stats) {
 	}
 }
 print '</table></div></form>';
+if (!$stats && $total && isset($columns['c.ref'])) {
+	print pvConsuelDocumentScript();
+}

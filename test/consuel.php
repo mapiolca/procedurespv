@@ -31,6 +31,7 @@ $langs = new class {
 require_once __DIR__.'/../class/pvconsuelform.class.php';
 require_once __DIR__.'/../class/pvconsueldraft.class.php';
 require_once __DIR__.'/../lib/consuel_list.lib.php';
+require_once __DIR__.'/../lib/consuel_documents.lib.php';
 
 $count = 0;
 function verify(bool $ok, string $test): void
@@ -63,7 +64,9 @@ function dolGetButtonTitleSeparator() { return '/'; }
 function GETPOST($name, $type) { return $_GET[$name] ?? ''; }
 function GETPOSTISSET($name) { return isset($_GET[$name]); }
 function GETPOSTINT($name) { return (int) ($_GET[$name] ?? 0); }
+function isModEnabled($name) { return false; }
 
+verify(!isset(pvConsuelListFields()['documents']), 'documents belong beside the reference');
 $_GET = array('year'=>'2026', 'status'=>'0', 'model'=>'c5', 'search'=>'Test PV');
 $filters = pvConsuelListFilters(false);
 verify($filters === array('search_all'=>'Test PV','search_status'=>0,'search_model'=>'c5','search_year'=>2026), 'legacy filters preserve draft zero');
@@ -304,6 +307,23 @@ unset($pdfModels['sc144c22_consuel']);
 verify(array_keys(ModelePDFConsuel::availableFor($db,$item)) === array('schema_consuel'), 'disabled form unavailable');
 require_once __DIR__.'/../class/pvconsuelpdf.class.php';
 rejects(fn()=>PvConsuelPdf::requireModels($db,'c22','zip'), 'PVModelDisabled');
+$scope = (new ReflectionClass(PvConsuelSources::class))->newInstanceWithoutConstructor();
+$scope->products = array(7=>array());
+$scope->commercial = array('propal-5'=>array());
+$scope->files = array('datasheet'=>array());
+$menu = fn($values, $version = 0)=>pvConsuelDocumentKinds($item, $scope, array('files'=>array('datasheet')), $values, $version);
+PvConsuelPdf::replace($db, 1, 1, 4, array('sources'=>'{"products":[7],"commercial":["propal-5"]}', 'technical'=>'PDF', 'diagram'=>'Schema'));
+verify(PvConsuelPdf::read($db, $item, $scope, true) === array('technical'=>true, 'diagram'=>true), 'menu only requests cached metadata');
+verify(PvConsuelPdf::read($db, $item, $scope)['technical'] === 'PDF', 'download still returns bytes');
+verify($menu($answers) === array('diagram'), 'disabled form and ZIP excluded despite cache');
+$pdfModels = array_flip(ModelePDFConsuel::MODELS);
+verify($menu(array_replace($answers, array('adresse'=>''))) === array('form','diagram'), 'incomplete draft has no ZIP');
+verify($menu($answers) === (class_exists('ZipArchive') ? array('form','diagram','zip') : array('form','diagram')), 'ZIP depends on server support');
+$scope->files = array();
+verify($menu($answers) === array('form','diagram'), 'no draft ZIP if an annex is missing');
+$scope->products = array();
+verify(!$menu($answers), 'protected cached documents hidden');
+PvConsuelPdf::replace($db, 1, 1, 4, array());
 rejects(fn()=>ModelePDFConsuel::model($db,'../unknown'), 'PVInvalid');
 foreach (ModelePDFConsuel::MODELS as $code=>$name) {
 	$model = ModelePDFConsuel::model($db, $name);
@@ -337,6 +357,13 @@ $u->id = 8;
 verify(array_map('intval', $db->pdo->query('SELECT role,uid FROM contacts WHERE item=1 ORDER BY role')->fetchAll(PDO::FETCH_KEY_PAIR)) === array('AUTHOR'=>8,'FOLLOWUP'=>15,'SUBMITTER'=>12), 'native roles follow responsible users without duplicates');
 verify((int) $db->pdo->query("SELECT COUNT(*) FROM eventlog WHERE code='PROCEDURESPV_CONSUEL_SUBMIT'")->fetchColumn() === 3, 'one event per submission');
 $versions = $archive->versions();
+verify(!$menu($answers, 3), 'protected archived documents hidden');
+$scope->products = array(7=>array());
+verify($menu($answers, 3) === array('form','diagram'), 'archived PDFs remain available without annex');
+$scope->files = array('datasheet'=>array());
+$pdfModels = array();
+verify($menu($answers, 3) === array('form','diagram','zip'), 'archive survives model deactivation and excludes correction proof');
+$pdfModels = array_flip(ModelePDFConsuel::MODELS);
 verify(array_keys($versions) === array(4,3,2,1) && !$versions[1]->date_deposit && $versions[2]->date_deposit && $versions[3]->date_deposit, 'each deposit is attributed to the validated version only');
 verify((int) $versions[3]->fk_user_valid === 17 && (int) $versions[3]->fk_user_deposit === 12 && $versions[3]->reason === "L'essai", 'confirmation author, depositor and reason');
 verify($archive->download(2, 'zip', array(7), array('propal-5'), array('datasheet')) === $prepared(6)['documents']['zip'], 'chunked historical archive intact');
