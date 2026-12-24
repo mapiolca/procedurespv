@@ -4,21 +4,20 @@ define('PV_CONSUEL_ENTRY', 'stats');
 require __DIR__.'/bootstrap.inc.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/dolgraph.class.php';
 
-$year = GETPOSTINT('year');
-$rows = pvConsuelRows();
-$years = pvConsuelYears($rows);
+require_once __DIR__.'/../lib/consuel_list.lib.php';
+[$rows, $filters, $years] = pvConsuelListData();
+$buttons = pvConsuelListButtons($root, http_build_query($filters), true, $user->hasRight('procedurespv','consuel','write'));
 $counts = array('status'=>array_fill_keys(array_keys(Consuel::LABELS), 0), 'model'=>array_fill_keys(array_keys(PvConsuelForm::MODELS), 0));
 foreach ($rows as [$item]) {
-	if (!$year || (int) dol_print_date($item->date_creation, '%Y') === $year) {
-		$counts['status'][$item->status]++;
-		$counts['model'][$item->form_code]++;
-	}
+	$counts['status'][$item->status]++;
+	$counts['model'][$item->form_code]++;
 }
 $total = array_sum($counts['status']);
 llxHeader('', $langs->trans('PVConsuelStats'));
-print load_fiche_titre($langs->trans('PVConsuelStats'), '', 'stats');
-print '<form method="get" action="'.$root.'stats.php">'.$langs->trans('PVYear').' '.Form::selectarray('year', $years, $year)
-	.' <button class="button">'.$langs->trans('Search').'</button></form>';
+print load_fiche_titre($langs->trans('PVConsuelStats'), $buttons, 'stats');
+print '<form method="get" action="'.$root.'stats.php">';
+pvConsuelListFilters($root.'stats.php', $filters, $years);
+print '</form>';
 print '<p class="opacitymedium">'.$langs->trans('PVStatsScope').'</p><div class="fichecenter">';
 foreach ($counts as $dimension=>$distribution) {
 	$byStatus = $dimension === 'status';
@@ -30,9 +29,10 @@ foreach ($counts as $dimension=>$distribution) {
 		$label = $byStatus ? $langs->trans(Consuel::LABELS[$key]) : PvConsuelForm::MODELS[$key];
 		if ($count) {
 			$data[] = array($label, $count);
+			$link = $root.'list.php?'.dol_escape_htmltag(http_build_query(array($dimension=>$key) + $filters));
+			$label = '<a href="'.$link.'">'.$label.'</a>';
 		}
-		$link = $root.'list.php?year='.$year.'&amp;'.$dimension.'='.$key;
-		print '<tr class="oddeven"><td><a href="'.$link.'">'.$label.'</a></td><td class="right">'.$count.'</td>'
+		print '<tr class="oddeven"><td>'.$label.'</td><td class="right">'.$count.'</td>'
 			.'<td class="right">'.($total ? price(100 * $count / $total, 0, $langs, 1, 0, 1).' %' : '—').'</td></tr>';
 	}
 	print '<tr class="liste_total"><td>'.$langs->trans('Total').'</td><td class="right">'.$total.'</td><td></td></tr></table>';

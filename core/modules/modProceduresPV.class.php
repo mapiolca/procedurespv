@@ -4,6 +4,7 @@
  */
 
 require_once DOL_DOCUMENT_ROOT.'/core/modules/DolibarrModules.class.php';
+require_once __DIR__.'/../../lib/consuel_list.lib.php';
 
 class modProceduresPV extends DolibarrModules
 {
@@ -51,6 +52,9 @@ class modProceduresPV extends DolibarrModules
 			'stats'=>array('PVConsuelStats','stats',$read),
 			'library'=>array('PVLibrary','library',$write),
 		) as $key=>[$title,$page,$permission]) {
+			if ($key === 'stats' && pvConsuelStatsInList()) {
+				continue;
+			}
 			$this->menu[] = array(
 				'fk_menu'=>'fk_mainmenu=powerplantpv,fk_leftmenu=pvconsuel', 'leftmenu'=>'pvconsuel_'.$key,
 				'titre'=>$title, 'url'=>'/procedurespv/consuel/'.$page.'.php',

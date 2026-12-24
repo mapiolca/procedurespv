@@ -30,6 +30,7 @@ $langs = new class {
 };
 require_once __DIR__.'/../class/pvconsuelform.class.php';
 require_once __DIR__.'/../class/pvconsueldraft.class.php';
+require_once __DIR__.'/../lib/consuel_list.lib.php';
 
 $count = 0;
 function verify(bool $ok, string $test): void
@@ -50,6 +51,27 @@ function rejects(callable $fn, string $message): void
 		return;
 	}
 	throw new LogicException('Expected '.$message);
+}
+
+// Capture the arguments sent to Dolibarr without depending on the active theme.
+function dolGetButtonTitle($label, $help, $icon, $url, $id = '', $status = 1, $params = array())
+{
+	return $label.'|'.$status.'|'.$url.';';
+}
+function dolGetButtonTitleSeparator() { return '/'; }
+
+$query = 'year=2026&status=0&model=c5&search=Test+PV';
+foreach (array('20.0.4','23.0.0','23.0.9') as $version) {
+	verify(!pvConsuelStatsInList($version), 'statistics remain in the menu on '.$version);
+	verify(pvConsuelListButtons('/', $query, false, false, $version) === '', 'legacy reader list');
+	verify(pvConsuelListButtons('/', $query, false, true, $version) === 'PVNewConsuel|1|/blank.php;', 'legacy create button');
+}
+foreach (array('24.0.0','24.0.2','25.0.0-alpha') as $version) {
+	verify(pvConsuelStatsInList($version), 'statistics in the list on '.$version);
+	$buttons = pvConsuelListButtons('/', $query, false, false, $version);
+	verify($buttons === 'ViewList|2|/list.php?'.$query.';Statistics|1|/stats.php?'.$query.';', 'reader can switch views with filters');
+	verify(pvConsuelListButtons('/', $query, true, false, $version) === 'ViewList|1|/list.php?'.$query.';Statistics|2|/stats.php?'.$query.';', 'active statistics and return to list');
+	verify(pvConsuelListButtons('/', $query, false, true, $version) === $buttons.'/PVNewConsuel|1|/blank.php;', 'create stays separate for writers');
 }
 
 foreach (PvConsuelForm::MODELS as $model=>$label) {
