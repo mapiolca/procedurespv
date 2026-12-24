@@ -181,7 +181,7 @@ function pvConsuelToolbar(): string
 }
 
 /** Suggestions are optional. A saved worksheet remains usable if preferences are unavailable. */
-function pvConsuelPreferences(?array $values = null): array
+function pvConsuelPreferences(): array
 {
 	global $db, $user, $langs;
 	if (!$user->hasRight('procedurespv','consuel','write')) {
@@ -189,10 +189,7 @@ function pvConsuelPreferences(?array $values = null): array
 	}
 	try {
 		$library = new PvConsuelLibrary($db, $user);
-		if ($values === null) {
-			return array_filter($library->entries(), static fn($item)=>in_array($item['type'], array('town','installer'), true));
-		}
-		$library->learnTown($values);
+		return array_filter($library->entries(), static fn($item)=>$item['type'] === 'installer');
 	} catch (Throwable $e) {
 		setEventMessages($langs->trans('PVLibraryError'), null, 'warnings');
 	}

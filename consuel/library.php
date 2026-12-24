@@ -28,12 +28,12 @@ if ($action) {
 	try {
 		if ($action === 'forget') {
 			$library->forget(GETPOSTINT('item',2));
-		} elseif ($action === 'store' && in_array(GETPOST('kind','aZ09',2), array('installer','town'), true)) {
+		} elseif ($action === 'store' && GETPOST('kind','aZ09',2) === 'installer') {
 			$specs = array();
-			foreach (array_merge(PvConsuelLibrary::INSTALLER, array('zip')) as $name) {
+			foreach (PvConsuelLibrary::INSTALLER as $name) {
 				$specs[$name] = GETPOST('spec_'.$name,'alphanohtml',2);
 			}
-			$library->store(array(array('type'=>GETPOST('kind','aZ09',2), 'nom'=>GETPOST('nom','alphanohtml',2), 'specs'=>$specs)));
+			$library->store(array(array('type'=>'installer', 'specs'=>$specs)));
 		} else {
 			accessforbidden();
 		}
@@ -71,32 +71,24 @@ foreach (PvConsuelLibrary::INSTALLER as $key) {
 	print ' <label>'.$langs->trans('PVQ'.$key).' '.$input('spec_'.$key,$installer[$key] ?? '').'</label> ';
 }
 print $save;
-print load_fiche_titre($langs->trans('PVQcommune'));
-print $start.'<input type="hidden" name="kind" value="town"><label>'.$langs->trans('PVQcode_postal').' '.$input('spec_zip','').'</label> <label>'.$langs->trans('PVQcommune').' '.$input('nom','').'</label>'.$save;
-$towns = array_filter($entries, static fn($item)=>$item['type'] === 'town');
-foreach (array('town'=>$towns, 'legacy'=>$legacy) as $group=>$items) {
-	if (!$items) {
-		continue;
+if ($legacy) {
+	print '<details><summary>'.$langs->trans('PVLegacyProducts').' ('.count($legacy).')</summary>';
+	print '<p>'.$langs->trans('PVLegacyHelp').'</p>';
+	if ($user->hasRight('procedurespv','consuel','export')) {
+		print $start.'<button name="action" value="export" class="button">'.$langs->trans('PVExportCatalog').'</button></form>';
 	}
-	if ($group === 'legacy') {
-		print '<details><summary>'.$langs->trans('PVLegacyProducts').' ('.count($items).')</summary>';
-		print '<p>'.$langs->trans('PVLegacyHelp').'</p>';
-		if ($user->hasRight('procedurespv','consuel','export')) {
-			print $start.'<button name="action" value="export" class="button">'.$langs->trans('PVExportCatalog').'</button></form>';
-		}
-	}
-	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans($group === 'town' ? 'PVQcommune' : 'Product').'</th>';
-	print '<th>'.$langs->trans($group === 'town' ? 'PVQcode_postal' : 'PVData').'</th><th></th></tr>';
-	foreach ($items as $id=>$item) {
+	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('Product').'</th>';
+	print '<th>'.$langs->trans('PVData').'</th><th></th></tr>';
+	foreach ($legacy as $id=>$item) {
 		$data = array();
 		foreach ($item['specs'] as $name=>$value) {
-			$data[] = $group === 'town' ? $value : $name.' = '.$value;
+			$data[] = $name.' = '.$value;
 		}
-		print '<tr class="oddeven"><td>'.($group === 'legacy' ? $types[$item['type']].' · ' : '').dol_escape_htmltag($item['nom']).'</td>';
+		print '<tr class="oddeven"><td>'.$types[$item['type']].' · '.dol_escape_htmltag($item['nom']).'</td>';
 		print '<td>'.dol_escape_htmltag(implode(' · ', $data)).'</td><td class="right">'.$start.'<input type="hidden" name="item" value="'.$id.'">';
 		print '<button name="action" class="button" value="forget">'.$langs->trans('Delete').'</button></form></td></tr>';
 	}
-	print '</table>'.($group === 'legacy' ? '</details>' : '');
+	print '</table></details>';
 }
 llxFooter();
 $db->close();

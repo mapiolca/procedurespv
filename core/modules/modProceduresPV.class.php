@@ -61,11 +61,6 @@ class modProceduresPV extends DolibarrModules
 				'position'=>1100 + count($this->menu), 'perms'=>$permission,
 			) + $menu;
 		}
-		// Keep the shortcut for users working from Projects.
-		$this->menu[] = array(
-			'fk_menu'=>'fk_mainmenu=project', 'mainmenu'=>'project', 'leftmenu'=>'pvconsuel_project',
-			'titre'=>'PVDossiers', 'url'=>'/procedurespv/consuel/list.php', 'position'=>1120, 'perms'=>$read,
-		) + $menu;
 		$this->rights = array();
 		// 1-14 remain reserved for the previous connection workflow.
 		$r = 0;

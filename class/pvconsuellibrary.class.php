@@ -22,7 +22,7 @@ final class PvConsuelLibrary
 		$this->db = $db;
 		$this->uid = (int) $actor->id;
 		$this->entity = (int) $conf->entity;
-		$this->scope = 'entity='.$this->entity.' AND fk_user='.$this->uid;
+		$this->scope = 'entity='.$this->entity.' AND fk_user='.$this->uid." AND kind <> 'town'";
 	}
 
 	private static function field($value): string
@@ -46,11 +46,6 @@ final class PvConsuelLibrary
 			$name = 'installer';
 			foreach (self::INSTALLER as $key) {
 				$specs[$key] = self::field($source[$key] ?? '');
-			}
-		} elseif ($type === 'town') {
-			$specs['zip'] = self::field($source['zip'] ?? '');
-			if (!preg_match('/^[0-9]{5}$/D', $specs['zip'])) {
-				throw new InvalidArgumentException('PVInvalid');
 			}
 		} elseif (isset(self::TYPES[$type])) {
 			foreach (self::ENUMS + self::NUMBERS as $key=>$allowed) {
@@ -107,7 +102,7 @@ final class PvConsuelLibrary
 				}
 				$item = self::clean($entry);
 				$kind = $item['type'];
-				$key = hash('sha256', $kind.'|'.($item['specs']['zip'] ?? '').'|'.mb_strtolower($item['nom']));
+				$key = hash('sha256', $kind.'||'.mb_strtolower($item['nom']));
 				$data = $db->escape(json_encode($item, JSON_THROW_ON_ERROR));
 				$sql = 'INSERT INTO '.MAIN_DB_PREFIX.'pvproc_library (entity,fk_user,item_key,kind,payload) VALUES ('
 					.$this->entity.','.$this->uid.",'".$key."','".$kind."','".$data."') ON DUPLICATE KEY UPDATE payload='".$data."'";
@@ -121,13 +116,6 @@ final class PvConsuelLibrary
 		} catch (Throwable $e) {
 			$db->rollback();
 			throw $e;
-		}
-	}
-
-	public function learnTown(array $values): void
-	{
-		if (!empty($values['commune']) && preg_match('/^[0-9]{5}$/D', $values['code_postal'] ?? '')) {
-			$this->store(array(array('type'=>'town','nom'=>$values['commune'],'specs'=>array('zip'=>$values['code_postal']))));
 		}
 	}
 }

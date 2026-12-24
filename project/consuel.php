@@ -153,7 +153,6 @@ try {
 					setEventMessages($langs->trans('PVGenerationError'), null, 'warnings');
 				}
 				$draft->save($object, $plant, $model, $user, $saved['revision'], $values, $source->files, $selected, GETPOST('reuse','aZ09',2) === 'remember', $roles, $source, $documents);
-				pvConsuelPreferences($values);
 				setEventMessages($langs->trans('RecordSaved'), null, 'mesgs');
 				header('Location: '.$url.'?id='.$id.'&plant='.$plant.'&model='.$model.(GETPOSTINT('fromconsuel') ? '&fromconsuel=1' : ''));
 				exit;

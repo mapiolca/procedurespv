@@ -9,24 +9,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !currentToken() || !hash_equals(cur
 	|| GETPOSTINT('entitycheck',2) !== (int) $conf->entity) {
 	accessforbidden();
 }
-// Use the local dictionary only. No project or customer data goes to a third party.
-if (GETPOSTISSET('postal')) {
-	$zip = GETPOST('postal','alphanohtml',2);
-	$towns = array();
-	if (preg_match('/^[0-9]{5}$/D', $zip)) {
-		$res = $db->query('SELECT DISTINCT z.town FROM '.MAIN_DB_PREFIX.'c_ziptown z JOIN '.MAIN_DB_PREFIX.'c_country c ON c.rowid=z.fk_pays'
-			." WHERE z.active=1 AND c.code='FR' AND z.zip='".$zip."' ORDER BY z.town LIMIT 200");
-		if ($res) {
-			while ($row = $db->fetch_object($res)) {
-				$towns[] = $row->town;
-			}
-			$db->free($res);
-		}
-	}
-	header('Content-Type: application/json');
-	echo json_encode($towns);
-	exit;
-}
 if (!$user->hasRight('procedurespv','consuel','export') || !GETPOSTISSET('complete')) {
 	accessforbidden();
 }

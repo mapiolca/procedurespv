@@ -2,6 +2,8 @@
 
 ## 1.0.0 — Recette Consuel
 
+- Suppression du raccourci latéral Dossiers Consuel de l’espace Projets après rechargement du module. Les liens depuis chaque projet sont conservés.
+- Recherche des communes et codes postaux dans le dictionnaire Dolibarr, avec recours à geo.api.gouv.fr uniquement pour les codes à cinq chiffres absents. Fin de la saisie des communes dans les préférences.
 - Consultation des caractéristiques détaillées des produits Dolibarr dans Matériel et préférences, recherche native depuis le brouillon et préremplissage commun aux centrales et aux pièces commerciales. Conservation des anciennes entrées personnelles V3.5 en lecture et export.
 - Accueil du menu Consuel avec graphiques natifs par état et formulaire, effectifs cliquables et derniers dossiers créés. Recharger le module pour actualiser le menu.
 - Picto de téléchargement à droite de la référence dans les listes Consuel, projet et centrale. Menu AJAX avec aperçu natif des PDF et téléchargement des documents accessibles.
@@ -13,7 +15,7 @@
 - Fiche Dolibarr avec bandeau, six onglets, pièces jointes PDF et blocs natifs Documents et derniers événements.
 - Installation des onze actions Agenda et des trois rôles internes, reprise des contacts existants et affectation automatique au fil des actions.
 - Création obligatoire d’un formulaire vierge privé avant rattachement. Conservation de la référence et des réponses manuelles. Mise à niveau sans suppression des dossiers existants.
-- Intégration du catalogue personnel V3.5, des communes, de la reprise JSON, du calcul série, de l’aperçu par page et de l’export ponctuel avec images choisies par l’opérateur.
+- Intégration du catalogue personnel V3.5, de la reprise JSON, du calcul série, de l’aperçu par page et de l’export ponctuel avec images choisies par l’opérateur.
 - Objet Consuel avec liste, fiche, référence définitive après validation, huit états, historique et protection des dossiers déposés.
 - Liens natifs avec le projet, la centrale, les devis, commandes et factures. Affichage dans la vue d’ensemble du projet et dans les fichiers joints de la centrale.
 - Génération des PDF à l’enregistrement, contrôle des pièces au téléchargement et recommandation du formulaire, du cas de raccordement et des annexes.

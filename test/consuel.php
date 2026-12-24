@@ -499,7 +499,12 @@ verify($blank->read($second)['revision'] === 1, 'collision leaves private draft 
 $lib = new PvConsuelLibrary($db,$u);
 $panel = array('type'=>'panneau','nom'=>'Panel A','specs'=>array('voc'=>'37.20','signature'=>'ignored'));
 $lib->store(array($panel,$panel));
-$lib->learnTown(array('commune'=>'Test','code_postal'=>'01234'));
+$lib->store(array(array('type'=>'installer','specs'=>array('entreprise'=>'Test'))));
+$oldTown = array('type'=>'town','nom'=>'Test','specs'=>array('zip'=>'01234'));
+rejects(fn()=>$lib->store(array($oldTown)), 'PVInvalid');
+$db->pdo->prepare("INSERT INTO erp_pvproc_library (entity,fk_user,item_key,kind,payload) VALUES (1,?,'old','town',?)")->execute(array($u->id,json_encode($oldTown)));
+$lib->forget((int) $db->pdo->lastInsertId());
+verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_pvproc_library WHERE kind='town'")->fetchColumn() === 1, 'old personal towns are retained but inactive');
 $items = $lib->entries();
 verify(count($items) === 2 && !str_contains(json_encode($items), 'signature'), 'personal data whitelist and unique keys');
 verify(!(new PvConsuelLibrary($db,$u2))->entries(), 'isolated catalogue');
@@ -508,4 +513,37 @@ $lib->forget((int) array_key_first($items));
 verify(count($lib->entries()) === 1, 'forget one entry');
 $conf->entity = 2;
 verify(!(new PvConsuelLibrary($db,$u))->entries(), 'entity-scoped catalogue');
+
+require_once __DIR__.'/../class/pvconsuelziptown.class.php';
+$db->pdo->exec("CREATE TABLE erp_c_country (rowid INTEGER PRIMARY KEY, code TEXT, active INTEGER);
+	CREATE TABLE erp_c_ziptown (fk_pays INTEGER, zip TEXT, town TEXT, active INTEGER);
+	INSERT INTO erp_c_country VALUES (1,'FR',1),(2,'BE',1);
+	INSERT INTO erp_c_ziptown VALUES (1,'01000','Bourg-en-Bresse',1),(1,'33370','Tresses',1),(1,'33370','Tresses',1),
+	(1,'33370','Pompignac',1),(1,'33370','Inactive',0),(2,'33370','Foreign',1),(1,'94240','L''Haÿ-les-Roses',1)");
+$calls = array();
+$fetch = static function ($url) use (&$calls) {
+	$calls[] = $url;
+	return array('http_code'=>200, 'content'=>json_encode(array(
+		array('nom'=>'Saucats','codesPostaux'=>array('33650')),
+		array('nom'=>'La Brède','codesPostaux'=>array('33650')),
+		array('nom'=>'La Brède','codesPostaux'=>array('33650')),
+		array('nom'=>'Bordeaux','codesPostaux'=>array('33000')),
+		array('nom'=>'<b>unsafe</b>','codesPostaux'=>array('33650')),
+		array('nom'=>'Malformed','codesPostaux'=>'33650'),
+	)));
+};
+$lookup = fn($zip, $town='')=>PvConsuelZipTown::suggestions($db, $zip, $town, $fetch);
+verify(array_column($lookup('33370'), 'pv_commune') === array('Pompignac','Tresses'), 'active French towns are distinct, sorted and never arbitrarily selected');
+verify($lookup('01') === array(array('label'=>'01000 Bourg-en-Bresse','value'=>'01000','pv_code_postal'=>'01000','pv_commune'=>'Bourg-en-Bresse','source'=>'dolibarr')), 'partial zip, leading zero, native field pair');
+verify($lookup('',"L'Haÿ")[0]['value'] === "L'Haÿ-les-Roses" && $lookup('','Bour')[0]['pv_code_postal'] === '01000', 'town prefix and apostrophe');
+verify(!$lookup('','Unknown') && !$lookup('99') && !$lookup('','%_') && !$lookup('33370','Tresses') && !$lookup('123456') && !$lookup('1234a'), 'invalid and partial input');
+verify(!$calls, 'no external request for local results, towns, partial or invalid codes');
+$choices = $lookup('33650');
+verify($calls === array('https://geo.api.gouv.fr/communes?codePostal=33650&fields=nom,codesPostaux'), 'only the complete missing zip leaves Dolibarr');
+verify(array_column($choices,'pv_commune') === array('La Brède','Saucats') && $choices[0]['source'] === 'gouv', 'filter malformed, duplicate or unrelated government results');
+verify(!$lookup('01234'), 'old personal town is never suggested');
+foreach (array(array('http_code'=>503,'content'=>'[]'), array('http_code'=>200,'content'=>'not JSON'), array('http_code'=>200,'curl_error_no'=>28,'content'=>'[]')) as $bad) {
+	verify(!PvConsuelZipTown::suggestions($db, '33000', '', fn()=>$bad), 'remote failure leaves manual entry available');
+}
+verify(!PvConsuelZipTown::suggestions($db, '33000', '', fn()=>throw new RuntimeException()), 'network unavailable');
 echo $count." checks passed\n";

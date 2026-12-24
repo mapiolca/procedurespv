@@ -44,7 +44,6 @@ try {
 			$values = pvConsuelPosted($model, $values);
 			if ($action === 'save') {
 				$service->save($id, $saved['revision'], $values);
-				pvConsuelPreferences($values);
 				setEventMessages($langs->trans('RecordSaved'), null, 'mesgs');
 				header('Location: '.$url.'?id='.$id.($target > 0 ? '&target='.$target.'&plant='.$plant : ''));
 				exit;
@@ -103,7 +102,6 @@ try {
 				setEventMessages($langs->trans('PVGenerationError'), null, 'warnings');
 			}
 			$draft->save($project, $plant, $model, $user, $saved['revision'], $values, $source->files, $selected, false, $roles, $source, $documents, $id);
-			pvConsuelPreferences($values);
 			setEventMessages($langs->trans('PVLinked'), null, 'mesgs');
 			header('Location: '.dol_buildpath('/procedurespv/project/consuel.php', 1).'?id='.$target.'&plant='.$plant.'&model='.$model.'&fromconsuel=1');
 			exit;

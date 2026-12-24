@@ -64,6 +64,7 @@ jQuery(function ($) {
 			} else $(el).val(v).trigger('change');
 			changed++;
 		}
+		if (fields.code_postal) searchZip();
 		refresh();
 		calculate();
 		if (byId('pvchanged')) byId('pvchanged').textContent = byId('pvchanged').dataset.label + ' ' + changed;
@@ -191,36 +192,49 @@ jQuery(function ($) {
 		download(new Blob([JSON.stringify({version:1,dossiers:[dossier]},null,2)],{type:'application/json'}),'.json');
 	};
 
-	const towns = library.filter(x => x.type === 'town').map(x => [x.specs.zip, x.nom]);
-	const zips = byId('list_code_postal');
-	const names = byId('list_commune');
-	const postal = control('code_postal');
-	const town = control('commune');
-	function suggestions() {
-		const options = (el,values) => el.replaceChildren(...Array.from(new Set(values), v => new Option(v,v)));
-		options(zips,towns.filter(([,v]) => !town.value || v === town.value).map(([v]) => v));
-		options(names,towns.filter(([v]) => !postal.value || v === postal.value).map(([,v]) => v));
+	const postal = byId('pv_code_postal');
+	const town = byId('pv_commune');
+	const zipStatus = byId('pvzipstatus');
+	const fullZip = () => /^\d{5}$/.test(postal.value);
+	function searchZip() {
+		if (postal && town && fullZip() && !town.value && $(postal).hasClass('ui-autocomplete-input')) {
+			$(postal).autocomplete('search', postal.value);
+		}
 	}
-	if (tools && postal && town) {
-		suggestions();
-		town.addEventListener('input',suggestions);
-		town.addEventListener('change',() => {
-			const choices = new Set(towns.filter(([,v]) => v === town.value).map(([v]) => v));
-			if (!postal.value && choices.size === 1) postal.value = Array.from(choices)[0];
+	if (postal && town && zipStatus && $.fn.autocomplete) {
+		let autoTown = '';
+		// Native selection fills the pair. Auto-fill only a unique exact match into an empty field.
+		$(postal).on('autocompleteresponse', (event, ui) => {
+			if (!fullZip()) return;
+			const matches = ui.content;
+			if (matches.some(item => item.pv_code_postal !== postal.value)) {
+				matches.length = 0;
+				return;
+			}
+			if (!town.value && matches.length === 1) {
+				autoTown = matches[0].pv_commune;
+				$(town).val(autoTown).trigger('change');
+				zipStatus.textContent = matches[0].source === 'gouv' ? 'geo.api.gouv.fr' : 'Dolibarr';
+				matches.length = 0;
+			} else if (!town.value) {
+				zipStatus.textContent = matches.length ? zipStatus.dataset.choice : zipStatus.dataset.empty;
+			}
+			if (document.activeElement !== postal) matches.length = 0;
+		}).on('input', () => {
+			if (autoTown && town.value === autoTown) $(town).val('').trigger('change');
+			autoTown = '';
+			zipStatus.textContent = '';
+		}).on('focus', searchZip);
+		$(town).on('input', () => {
+			autoTown = '';
+			zipStatus.textContent = '';
 		});
-		postal.addEventListener('input',async () => {
-			suggestions();
-			const zip = postal.value;
-			if (!/^\d{5}$/.test(zip)) return;
-			try {
-				const body = new URLSearchParams({postal:zip, token:form.elements.token.value, entitycheck:form.elements.entitycheck.value});
-				const response = await fetch(form.dataset.url,{method:'POST', body});
-				const matches = await response.json();
-				if (zip !== postal.value || !Array.isArray(matches)) return;
-				for (const v of matches) if (!towns.some(([cp,t]) => t === v && cp === zip)) towns.push([zip,v]);
-				suggestions();
-			} catch { /* Personal entries remain available offline. */ }
+		$(postal).add(town).on('autocompleteselect', (event, ui) => {
+			autoTown = ui.item.pv_commune;
+			zipStatus.textContent = ui.item.source === 'gouv' ? 'geo.api.gouv.fr' : 'Dolibarr';
 		});
+		// Wait for the two native widgets, including when a linked plant only supplied the postcode.
+		$(searchZip);
 	}
 
 	const viewer = byId('pvviewer');

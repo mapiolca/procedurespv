@@ -147,14 +147,25 @@ foreach ($keys as $key) {
 		$time = preg_match('~^(\d\d)/(\d\d)/(\d{4})$~D', $value, $parts) ? dol_mktime(12, 0, 0, (int) $parts[2], (int) $parts[1], (int) $parts[3]) : '';
 		print $form->selectDate($time, $name, 0, 0, 1, 'pvworksheet');
 	} else {
-		print '<input type="text" class="flat minwidth200 maxwidthonsmartphone" '.(in_array($key, array('commune','code_postal'), true) ? 'list="list_'.$key.'"' : '').' name="'.$name.'" maxlength="160" value="'.dol_escape_htmltag($value).'">';
+		$location = $write && !$locked && !empty($conf->use_javascript_ajax) && in_array($key, array('commune','code_postal'), true);
+		$attrs = $location ? ' id="'.$name.'" autocomplete="off"' : '';
+		print '<input type="text" class="flat minwidth200 maxwidthonsmartphone"'.$attrs.' name="'.$name.'" maxlength="160" value="'.dol_escape_htmltag($value).'">';
+		if ($location) {
+			require_once DOL_DOCUMENT_ROOT.'/core/lib/ajax.lib.php';
+			$other = $key === 'code_postal' ? 'pv_commune' : 'pv_code_postal';
+			print ajax_multiautocompleter($name, array($other), dol_buildpath('/procedurespv/consuel/ziptown.php', 1), 'entitycheck='.(int) $conf->entity);
+			if ($key === 'code_postal') {
+				print ' <span id="pvzipstatus" role="status" class="opacitymedium" data-empty="'.dol_escape_htmltag($langs->transnoentities('PVZipManual')).'"'
+					.' data-choice="'.dol_escape_htmltag($langs->transnoentities('PVZipChoice')).'"></span>';
+			}
+		}
 	}
 	if (isset($suggestions[$key]) && $suggestions[$key] !== '' && $suggestions[$key] !== $value) {
 		print ' <span class="opacitymedium">'.$langs->trans('PVSource').' '.dol_escape_htmltag($suggestions[$key]).'</span>';
 	}
 	print '</td></tr>';
 }
-print '</table><datalist id="list_code_postal"></datalist><datalist id="list_commune"></datalist></div>';
+print '</table></div>';
 print '<aside id="pvviewer" hidden>';
 for ($n=1; $n <= $def['pages']; $n++) {
 	print '<button type="button" data-index="'.$n.'" class="button">'.$langs->trans('Page').' '.$n.'</button>';
