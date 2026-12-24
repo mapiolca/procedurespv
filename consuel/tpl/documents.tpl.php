@@ -8,7 +8,9 @@ require_once DOL_DOCUMENT_ROOT.'/core/class/html.formfile.class.php';
 $formfile = new FormFile($db);
 $dir = '';
 try {
-	$dir = pvConsuelAttachmentDir($object);
+	$path = pvConsuelAttachmentDir($object);
+	// A non-existent directory would display “None” above the stored PDFs.
+	$dir = is_dir($path) ? $path : '';
 } catch (Throwable $e) {
 	// No file area yet. Generated documents remain available through the protected route.
 }
@@ -26,7 +28,7 @@ if ($export) {
 if (!$project) {
 	return;
 }
-if ($view === 'documents') {
+if ($export) {
 	print '<p>'.pvConsuelFiles($object).'</p>';
 }
 if ($view === 'documents') {

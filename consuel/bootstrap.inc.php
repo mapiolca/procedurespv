@@ -3,6 +3,10 @@
 if (!defined('PV_CONSUEL_ENTRY')) {
 	exit;
 }
+// A bookmark or Agenda link can be opened from an unrelated top menu.
+if (in_array(PV_CONSUEL_ENTRY, array('card','blank','list','stats','library'), true)) {
+	$_GET['mainmenu'] ??= 'powerplantpv';
+}
 define('CSRFCHECK_WITH_TOKEN', 1);
 require is_file(__DIR__.'/../../main.inc.php') ? __DIR__.'/../../main.inc.php' : __DIR__.'/../../../main.inc.php';
 require_once __DIR__.'/../lib/consuel.lib.php';

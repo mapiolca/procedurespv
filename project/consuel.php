@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+if (isset($_GET['fromconsuel'])) {
+	$_GET['mainmenu'] ??= 'powerplantpv';
+}
 define('CSRFCHECK_WITH_TOKEN', 1);
 $loaded = 0;
 if (file_exists(__DIR__.'/../../main.inc.php')) {
