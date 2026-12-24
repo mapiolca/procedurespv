@@ -1,6 +1,5 @@
 <?php
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-require_once __DIR__.'/../lib/consuel.lib.php';
 
 class ActionsProceduresPV
 {
@@ -33,11 +32,22 @@ class ActionsProceduresPV
 	/** Authorize only attachments of an accessible dossier, never template files. */
 	public function checkSecureAccess($parameters, &$object, &$action, $hookmanager)
 	{
-		global $db, $conf;
 		if (($parameters['modulepart'] ?? '') !== 'procedurespv') {
 			return 0;
 		}
-		$this->results = array('accessallowed'=>0);
+		require_once __DIR__.'/../lib/consuel.lib.php';
+		$allowed = $this->canReadAttachment($parameters);
+		// Older document.php ignores a zero returned in accessallowed if a generic right was granted.
+		if (!$allowed && (int) DOL_VERSION < 25 && basename($_SERVER['SCRIPT_NAME'] ?? '') === 'document.php') {
+			accessforbidden();
+		}
+		$this->results = array('accessallowed'=>(int) $allowed);
+		return 1;
+	}
+
+	private function canReadAttachment(array $parameters): bool
+	{
+		global $db, $conf;
 		$actor = $parameters['fuser'];
 		$file = $parameters['original_file'];
 		$item = new Consuel($db);
@@ -47,44 +57,49 @@ class ActionsProceduresPV
 			|| (!$actor->hasRight('projet','lire') && !$actor->hasRight('projet','all','lire'))
 			|| !preg_match('~/CSL-([0-9]+)/[A-Za-z0-9_.-]+\.pdf$~D', $file, $ref)
 			|| $item->fetch((int) $ref[1]) <= 0) {
-			return 1;
+			return false;
 		}
 		try {
 			if ($file !== pvConsuelAttachmentDir($item).'/'.basename($file) || !is_file($file) || is_link($file)) {
-				return 1;
+				return false;
 			}
 			// Manual uploads never contain a second dot. Native PDFs must match an accessible archive.
 			if (substr_count(basename($file), '.') > 1) {
 				if (!$item->fk_project || !preg_match('/^'.preg_quote(dol_sanitizeFileName($item->ref), '/').'-V([1-9][0-9]*)\.(form|diagram)\.pdf$/D', basename($file), $match)) {
-					return 1;
+					return false;
 				}
 				[, $source] = PvConsuelSources::forDossier($item, $actor);
 				$snapshot = (new PvConsuelVersion($item))->snapshot((int) $match[1]);
 				if (array_diff($snapshot['products'], array_keys($source->products)) || array_diff($snapshot['commercial'], array_keys($source->commercial))
 					|| !hash_equals($snapshot['hashes'][$match[2]], (string) hash_file('sha256', $file))) {
-					return 1;
+					return false;
 				}
+			} elseif (!pvConsuelManualFile(basename($file))) {
+				return false;
 			} elseif ($item->fk_project) {
 				$project = new Project($db);
 				if ($project->fetch($item->fk_project) <= 0 || !Consuel::allowed($project, $actor)
 					|| ($item->fk_plant && !isset(PvConsuelSources::visiblePlants($db, $project, $actor)[$item->fk_plant]))) {
-					return 1;
+					return false;
 				}
 			} elseif ($item->fk_user_creat !== (int) $actor->id || !$actor->hasRight('procedurespv','consuel','write') || $item->status !== Consuel::DRAFT) {
-				return 1;
+				return false;
 			}
-			$this->results['accessallowed'] = 1;
+			return true;
 		} catch (Throwable $e) {
-			return 1;
+			return false;
 		}
-		return 1;
 	}
 
 	/** In the full agenda there is no shortlist count to display. */
 	public function showActionsLoadFicheTitre($parameters, &$object, &$action, $hookmanager)
 	{
 		global $langs;
-		if (($parameters['typeelement'] ?? '') === PvConsuelLifecycle::ELEMENT && in_array('pvconsuelagenda', explode(':', $parameters['context']), true)) {
+		if (!in_array('pvconsuelagenda', explode(':', $parameters['context']), true)) {
+			return 0;
+		}
+		require_once __DIR__.'/../lib/consuel.lib.php';
+		if (($parameters['typeelement'] ?? '') === PvConsuelLifecycle::ELEMENT) {
 			$parameters['title'] = $langs->trans('PVAgenda');
 		}
 		return 0;
@@ -94,6 +109,10 @@ class ActionsProceduresPV
 	{
 		global $user;
 		$this->results = array();
+		if (!in_array('projectOverview', explode(':', $parameters['context']), true)) {
+			return 0;
+		}
+		require_once __DIR__.'/../lib/consuel.lib.php';
 		// JPSun's forecast hook uses a relative include which fails on some
 		// alternative document roots. Load its own helper before the profit loop.
 		if ($object instanceof Project && class_exists('ActionsJpsun', false)
@@ -112,6 +131,10 @@ class ActionsProceduresPV
 	{
 		global $langs;
 		$this->resprints = '';
+		if (!in_array('projectOverview', explode(':', $parameters['context']), true)) {
+			return 0;
+		}
+		require_once __DIR__.'/../lib/consuel.lib.php';
 		if (($parameters['key'] ?? '') !== Consuel::TYPE || !($object instanceof Project)) {
 			return 0;
 		}
@@ -140,6 +163,7 @@ class ActionsProceduresPV
 		$this->resprints = '';
 		if (isset($illustrationFiles) && $object instanceof PowerPlant && (int) $object->entity === (int) $conf->entity && $object->id > 0 && $user->hasRight('powerplantpv','powerplant','read')
 			&& basename($_SERVER['SCRIPT_NAME']) === 'powerplant_document.php') {
+			require_once __DIR__.'/../lib/consuel.lib.php';
 			$rows = pvConsuelRows(0, (int) $object->id);
 			if ($rows) {
 				$this->resprints = load_fiche_titre($langs->trans('PVDossiers')).pvConsuelTable($rows);

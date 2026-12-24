@@ -7,7 +7,12 @@ if (!defined('PV_CONSUEL_ENTRY')) {
 if (in_array(PV_CONSUEL_ENTRY, array('card','blank','index','list','stats','library'), true)) {
 	$_GET['mainmenu'] ??= 'powerplantpv';
 }
-define('CSRFCHECK_WITH_TOKEN', 1);
+// FormFile opens the rename form with a read-only GET without a token since Dolibarr 24.
+// Leave Dolibarr's normal protection in place for this view. The rename POST requires a token.
+if (PV_CONSUEL_ENTRY !== 'card' || $_SERVER['REQUEST_METHOD'] !== 'GET'
+	|| ($_GET['view'] ?? '') !== 'documents' || ($_GET['action'] ?? '') !== 'editfile') {
+	define('CSRFCHECK_WITH_TOKEN', 1);
+}
 require is_file(__DIR__.'/../../main.inc.php') ? __DIR__.'/../../main.inc.php' : __DIR__.'/../../../main.inc.php';
 require_once __DIR__.'/../lib/consuel.lib.php';
 require_once __DIR__.'/../class/pvconsueldraft.class.php';

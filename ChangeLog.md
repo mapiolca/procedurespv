@@ -2,6 +2,7 @@
 
 ## 1.0.0 — Recette Consuel
 
+- Onglet Fichiers joints natif avec compteur, taille totale, dépôt de plusieurs PDF, aperçu, tri et gestion des liens. Les copies validées restent en lecture seule. Recharger le module pour appliquer les contrôles d’accès aux téléchargements sur Dolibarr 20 à 24.
 - Suppression de l’onglet Consuel de la fiche projet après rechargement du module. La vue d’ensemble conserve les dossiers liés et la fiche Consuel donne accès au formulaire technique.
 - Suppression du raccourci latéral Dossiers Consuel de l’espace Projets après rechargement du module. Les liens depuis chaque projet sont conservés.
 - Recherche des communes et codes postaux dans le dictionnaire Dolibarr, avec recours à geo.api.gouv.fr uniquement pour les codes à cinq chiffres absents. Fin de la saisie des communes dans les préférences.

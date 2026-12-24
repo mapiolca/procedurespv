@@ -32,6 +32,7 @@ require_once __DIR__.'/../class/pvconsuelform.class.php';
 require_once __DIR__.'/../class/pvconsueldraft.class.php';
 require_once __DIR__.'/../lib/consuel_list.lib.php';
 require_once __DIR__.'/../lib/consuel_documents.lib.php';
+require_once __DIR__.'/../lib/consuel_attachments.lib.php';
 
 $count = 0;
 function verify(bool $ok, string $test): void
@@ -546,4 +547,24 @@ foreach (array(array('http_code'=>503,'content'=>'[]'), array('http_code'=>200,'
 	verify(!PvConsuelZipTown::suggestions($db, '33000', '', fn()=>$bad), 'remote failure leaves manual entry available');
 }
 verify(!PvConsuelZipTown::suggestions($db, '33000', '', fn()=>throw new RuntimeException()), 'network unavailable');
+
+// Only names for manual attachments can be passed to native rename and delete actions.
+function dol_string_unaccent($value)
+{
+	return str_replace('é', 'e', $value);
+}
+verify(pvConsuelManualFile('fiche-test_2.pdf'), 'ordinary attachment');
+verify(pvConsuelAttachmentName('Relevé 01.PDF') === 'Releve_01.pdf', 'normalized PDF name');
+foreach (array('CSL-000026-V5.form.pdf','CSL-000026-V5.diagram.pdf') as $filename) {
+	verify(!pvConsuelManualFile($filename) && pvConsuelAttachmentName($filename) !== $filename, 'reserved GED copy');
+}
+foreach (array('../test.pdf','folder\\test.pdf','file.txt','test.pdf.exe','.pdf',str_repeat('a',161).'.pdf') as $filename) {
+	verify(!pvConsuelManualFile($filename), 'refuse invalid attachment name');
+	rejects(fn()=>pvConsuelAttachmentName($filename), 'PVAttachmentError');
+}
+pvConsuelValidateLink('https://example.org/documents/plan.pdf?version=2');
+pvConsuelValidateLink('http://example.org/');
+foreach (array('','/plan.pdf','file:///plan.pdf','https://user@example.org/','https://example.org/plan"') as $url) {
+	rejects(fn()=>pvConsuelValidateLink($url), 'PVInvalidLink');
+}
 echo $count." checks passed\n";

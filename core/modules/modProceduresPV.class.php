@@ -25,6 +25,10 @@ class modProceduresPV extends DolibarrModules
 		$this->editor_name = 'Pierre Ardoin';
 		$this->editor_url = '';
 		$this->module_parts = array('models'=>1, 'hooks'=>array('projectOverview','powerplantdocument','document','pvconsuelagenda'));
+		// Before 25, document.php initializes the document context after its access check.
+		if ((int) DOL_VERSION < 25) {
+			$this->module_parts['hooks'][] = 'main';
+		}
 		$this->dirs = array('/procedurespv/temp');
 		$this->config_page_url = array('setup.php@procedurespv');
 		$this->depends = array('modProjet', 'modSociete', 'modPowerPlantPV');

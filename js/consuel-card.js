@@ -1,8 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 (function ($) {
 	'use strict';
-	if (!$ || !$.fn.dialog) return;
+	if (!$) return;
 	$(function () {
+		// Reflect server-side attachment restrictions in Dolibarr's generic controls.
+		const upload = $('#formuserfile input[type=file]');
+		if (upload.length) {
+			upload.attr('accept', '.pdf,application/pdf');
+			$('input[name=shareenabled], #formuserfile input[name=overwritefile]').prop('disabled', true);
+		}
+		if (!$.fn.dialog) return;
 		// Dolibarr uses jQuery UI for confirmations. Keep a real multipart form for the optional file.
 		$('[data-pv-dialog]').each(function () {
 			const link = $(this);

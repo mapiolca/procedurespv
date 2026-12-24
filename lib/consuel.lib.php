@@ -1,6 +1,7 @@
 <?php
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 require_once __DIR__.'/../class/pvconsuellibrary.class.php';
+require_once __DIR__.'/consuel_attachments.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/projet/class/project.class.php';
 require_once __DIR__.'/../class/consuel.class.php';
 require_once __DIR__.'/../class/pvconsuelsources.class.php';
@@ -193,16 +194,21 @@ function pvConsuelWorksheetUrl(Consuel $item): string
 }
 
 /** Standard Dolibarr tabs and banner shared by linked and private worksheets. */
-function pvConsuelBanner(Consuel $item, string $active, ?Project $project, array $saved, int $version = 0): void
+function pvConsuelBanner(Consuel $item, string $active, ?Project $project, array $saved, int $version = 0, ?int $fileCount = null): void
 {
 	global $conf, $langs;
 	$root = dol_buildpath('/procedurespv/consuel/', 1);
 	$card = $root.'card.php?id='.$item->id;
+	$attached = $langs->trans('PVAttached');
+	$count = pvConsuelAttachmentCount($item, $fileCount);
+	if ($count) {
+		$attached .= '<span class="badge marginleftonlyshort">'.$count.'</span>';
+	}
 	$head = array(
 		array($card, $langs->trans('PVConsuel'), 'card'),
 		array($card.'&view=contacts', $langs->trans('PVContacts'), 'contacts'),
 		array(pvConsuelWorksheetUrl($item), $langs->trans('PVWorksheet'), 'worksheet'),
-		array($card.'&view=documents', $langs->trans('PVAttached'), 'documents'),
+		array($card.'&view=documents', $attached, 'documents'),
 		array($card.'&view=agenda', $langs->trans('PVAgenda'), 'agenda'),
 		array($card.'&view=history', $langs->trans('PVHistory'), 'history'),
 	);
@@ -241,23 +247,6 @@ function pvConsuelAttachmentDir(Consuel $item, bool $create = false): string
 		throw new RuntimeException('PVDirectory');
 	}
 	return $dir;
-}
-
-function pvConsuelUpload(Consuel $item, array $file): void
-{
-	require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
-	$limits = getMaxFileSizeArray();
-	$max = (int) $limits['maxmin'] * 1024;
-	if (($file['error'] ?? null) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])
-		|| ($max && $file['size'] > $max) || !preg_match('/^(.+)\.pdf$/iD', $file['name'], $matches)
-		|| file_get_contents($file['tmp_name'], false, null, 0, 5) !== '%PDF-') {
-		throw new RuntimeException('PVAttachmentError');
-	}
-	$stem = trim(preg_replace('/[^a-zA-Z0-9_-]+/', '_', dol_string_unaccent($matches[1])), '_');
-	$dir = pvConsuelAttachmentDir($item, true);
-	if (!$stem || strlen($stem) > 160 || dol_move_uploaded_file($file['tmp_name'], $dir.'/'.$stem.'.pdf', 0, 0, 0, 0, 'userfile', $dir) !== 1) {
-		throw new RuntimeException('PVAttachmentError');
-	}
 }
 
 function pvConsuelYears(array $rows): array

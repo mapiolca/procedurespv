@@ -31,48 +31,39 @@ if ($version) {
 	$write = false;
 }
 $missing = array_diff($saved['files'], array_keys($source->files ?? array()));
-if ($action === 'builddoc' || GETPOSTISSET('sendit')) {
+if ($view === 'documents') {
+	require __DIR__.'/documents.inc.php';
+	exit;
+}
+if ($action === 'builddoc') {
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !currentToken() || !hash_equals(currentToken(), GETPOST('token','alpha',2))) {
 		accessforbidden();
 	}
-	if ($action === 'builddoc') {
-		require_once __DIR__.'/../core/modules/procedurespv/modules_consuel.php';
-		$model = GETPOST('model', 'aZ09', 2);
-		if (!$export || !isset(ModelePDFConsuel::availableFor($db, $object)[$model])) {
-			accessforbidden();
-		}
-		$previous = $object->model_pdf;
-		if ($object->generateDocument($model, $langs) <= 0 || !$object->generatedFile) {
-			setEventMessages($object->error ?: $langs->trans('PVGenerationError'), null, 'errors');
-		} else {
-			if ($write && $previous !== $model && $object->setDocModel($user, $model) <= 0) {
-				setEventMessages($langs->trans('PVSetupError'), null, 'warnings');
-			}
-			$file = $object->generatedFile;
-			if (basename(dirname($file)) === 'temp') {
-				header('Content-Type: application/pdf');
-				header('Cache-Control: private, no-store');
-				header('X-Content-Type-Options: nosniff');
-				header('Content-Disposition: attachment; filename="'.dol_sanitizeFileName($object->ref).'-'.$model.'.pdf"');
-				readfile($file);
-				unlink($file);
-				exit;
-			}
-			setEventMessages($langs->trans('FileGenerated', basename($file)), null, 'mesgs');
-		}
-		header('Location: '.$card.($view === 'documents' ? '&view=documents' : ''));
-		exit;
-	}
-	if (!$write || $view !== 'documents' || !getDolGlobalString('MAIN_UPLOAD_DOC')) {
+	require_once __DIR__.'/../core/modules/procedurespv/modules_consuel.php';
+	$model = GETPOST('model', 'aZ09', 2);
+	if (!$export || !isset(ModelePDFConsuel::availableFor($db, $object)[$model])) {
 		accessforbidden();
 	}
-	try {
-		pvConsuelUpload($object, $_FILES['userfile'] ?? array());
-		setEventMessages($langs->trans('RecordSaved'), null, 'mesgs');
-	} catch (Throwable $e) {
-		setEventMessages($langs->trans('PVAttachmentError'), null, 'errors');
+	$previous = $object->model_pdf;
+	if ($object->generateDocument($model, $langs) <= 0 || !$object->generatedFile) {
+		setEventMessages($object->error ?: $langs->trans('PVGenerationError'), null, 'errors');
+	} else {
+		if ($write && $previous !== $model && $object->setDocModel($user, $model) <= 0) {
+			setEventMessages($langs->trans('PVSetupError'), null, 'warnings');
+		}
+		$file = $object->generatedFile;
+		if (basename(dirname($file)) === 'temp') {
+			header('Content-Type: application/pdf');
+			header('Cache-Control: private, no-store');
+			header('X-Content-Type-Options: nosniff');
+			header('Content-Disposition: attachment; filename="'.dol_sanitizeFileName($object->ref).'-'.$model.'.pdf"');
+			readfile($file);
+			unlink($file);
+			exit;
+		}
+		setEventMessages($langs->trans('FileGenerated', basename($file)), null, 'mesgs');
 	}
-	header('Location: '.$card.'&view=documents');
+	header('Location: '.$card);
 	exit;
 }
 if ($action !== '') {
@@ -128,8 +119,6 @@ if ($view === 'contacts') {
 	require __DIR__.'/tpl/agenda.tpl.php';
 } elseif ($view === 'history') {
 	require __DIR__.'/tpl/history.tpl.php';
-} elseif ($view === 'documents') {
-	require __DIR__.'/tpl/documents.tpl.php';
 } else {
 	if ($version) {
 		$selectedVersion = $versions[$version];

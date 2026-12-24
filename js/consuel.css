@@ -1,3 +1,5 @@
+/* FormFile prints the link pencil unconditionally, even with no write permission. */
+.pvconsuel-documents-readonly a.editfilelink[href*="action=update&linkid="] { display: none; }
 #pvworksheet .pvtools { margin: .75rem 0; }
 #pvworksheet .pvtools summary, #pvworksheet summary { cursor: pointer; }
 #pvworksheet [hidden] { display: none !important; }
