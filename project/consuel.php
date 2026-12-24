@@ -32,7 +32,7 @@ $plant = max(0, GETPOSTINT('plant'));
 $action = GETPOST('action','aZ09');
 $model = GETPOST('model','aZ09');
 $object = new Project($db);
-if (!isModEnabled('procedurespv') || !isModEnabled('project') || !empty($user->socid) || $id <= 0
+if (!isModEnabled('procedurespv') || !isModEnabled('powerplantpv') || !isModEnabled('project') || !empty($user->socid) || $id <= 0
 	|| !$user->hasRight('procedurespv','consuel','read') || (!$user->hasRight('projet','lire') && !$user->hasRight('projet','all','lire'))
 	|| $object->fetch($id) <= 0 || (int) $object->entity !== (int) $conf->entity || $object->restrictedProjectArea($user, 'read') <= 0) {
 	accessforbidden();
@@ -90,10 +90,12 @@ try {
 					accessforbidden();
 				}
 			}
+		} elseif ($posted) {
+			accessforbidden();
 		} elseif ($plants && !$plant) {
 			throw new RuntimeException('PVChoosePlant');
 		}
-		$values = $saved['revision'] ? $saved['values'] : $source->values;
+		$values = $saved['values'];
 		$choices = $saved['revision'] ? $saved['files'] : PvConsuelSources::recommendedFiles($source->files, $draft->preferences(array_keys($source->products)));
 		$fileOptions = array();
 		foreach ($source->files as $key=>$f) {
@@ -115,16 +117,7 @@ try {
 				$ready = false;
 				throw new RuntimeException('PVConflict');
 			}
-			$values = array();
-			foreach ($def['fields'] as $key=>$options) {
-				$values[$key] = GETPOST('pv_'.$key, 'alphanohtml', 2);
-			}
-			$values['exception_case'] = GETPOST('exception_case', 'aZ09', 2);
-			$values['exception_reason'] = GETPOST('exception_reason', 'alphanohtml', 2);
-			$d = GETPOSTINT('pv_date_refday', 2);
-			$m = GETPOSTINT('pv_date_refmonth', 2);
-			$y = GETPOSTINT('pv_date_refyear', 2);
-			$values['date_ref'] = ($d || $m || $y) ? sprintf('%02d/%02d/%04d', $d, $m, $y) : '';
+			$values = pvConsuelPosted($model, $values);
 			$selected = GETPOST('pdfs', 'array', 2);
 			if (!is_array($selected)) {
 				$selected = array();
@@ -141,7 +134,6 @@ try {
 					throw new RuntimeException('PVInvalid');
 				}
 			}
-			$values = PvConsuelForm::validate($model, $values);
 			if ($action === 'save') {
 				if ($protected) {
 					throw new RuntimeException('PVProtected');
@@ -156,6 +148,7 @@ try {
 					setEventMessages($langs->trans('PVGenerationError'), null, 'warnings');
 				}
 				$draft->save($object, $plant, $model, $user, $saved['revision'], $values, $source->files, $selected, GETPOST('reuse','aZ09',2) === 'remember', $roles, $source, $documents);
+				pvConsuelPreferences($values);
 				setEventMessages($langs->trans('RecordSaved'), null, 'mesgs');
 				header('Location: '.$url.'?id='.$id.'&plant='.$plant.'&model='.$model);
 				exit;
@@ -183,10 +176,11 @@ try {
 	}
 	setEventMessages($langs->trans(in_array($message, array('PVLocked','PVChoosePlant','PVInvalid','PVExceptionError','PVProtected','PVZipError','PVDatabase','PVConflict','PVRequired','PVSize','PVPlantsError','PVTemplateError','PVDirectory'), true) ? $message : 'PVFailure'), null, 'errors');
 }
-llxHeader('', $langs->trans('PVConsuel'), '', '', 0, 0, array('/procedurespv/js/consuel.js'));
+llxHeader('', $langs->trans('PVConsuel'), '', '', 0, 0, array('/procedurespv/js/consuel.js'), array('/procedurespv/js/consuel.css'));
 $head = project_prepare_head($object);
 print dol_get_fiche_head($head, 'pvconsuel', $langs->trans('Project'), -1, 'project');
 dol_banner_tab($object, 'ref', '', 0, 'ref', 'ref');
+print pvConsuelToolbar();
 $rows = pvConsuelRows($id);
 if ($rows) {
 	print load_fiche_titre($langs->trans('PVDossiers')).pvConsuelTable($rows);
@@ -207,7 +201,13 @@ if (isset($plantOptions, $source)) {
 		print '<div class="warning">'.$langs->trans($warning).'</div>';
 	}
 }
-if ($ready) {
+if ($ready && !$saved['id'] && $write) {
+	print '<form method="post" action="'.dol_buildpath('/procedurespv/consuel/blank.php', 1).'">';
+	foreach (array('action'=>'create','token'=>newToken(),'entitycheck'=>(int) $conf->entity,'model'=>$model,'target'=>$id,'plant'=>$plant) as $key=>$value) {
+		print '<input type="hidden" name="'.$key.'" value="'.dol_escape_htmltag((string) $value).'">';
+	}
+	print '<button class="button">'.$langs->trans('PVNew').' · '.PvConsuelForm::MODELS[$model].'</button></form>';
+} elseif ($ready && $saved['id']) {
 	require __DIR__.'/../lib/worksheet.inc.php';
 }
 print dol_get_fiche_end();

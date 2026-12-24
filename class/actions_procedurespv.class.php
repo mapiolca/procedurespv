@@ -34,7 +34,7 @@ class ActionsProceduresPV
 	{
 		global $user;
 		$this->results = array();
-		if ($object instanceof Project && Consuel::allowed($object, $user)) {
+		if (isModEnabled('powerplantpv') && $object instanceof Project && Consuel::allowed($object, $user)) {
 			$this->results[Consuel::TYPE] = array('name'=>'PVDossiers', 'title'=>'PVDossiers', 'class'=>'Consuel',
 				'table'=>null, 'datefieldname'=>'', 'lang'=>'procedurespv@procedurespv', 'test'=>true);
 		}

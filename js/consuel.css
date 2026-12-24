@@ -1,0 +1,21 @@
+#pvworksheet .pvtools { margin: .75rem 0; }
+#pvworksheet .pvtools summary, #pvworksheet summary { cursor: pointer; }
+#pvworksheet [hidden] { display: none !important; }
+#pvworksheet tr[data-field] td { vertical-align: middle; }
+#pvworksheet tr[data-field]:focus-within { background: var(--colorbacklinepairhover, #eef5fc); }
+#pvworksheet .pvquestions { min-width: 0; }
+#pvworksheet .pvquestions input[type=text] { max-width: 96%; }
+#pvworksheet .pvquestions output { font-weight: bold; }
+#pvworksheet #pvviewer { position: sticky; top: 5rem; align-self: start; text-align: center; }
+#pvworksheet #pvviewer iframe { border: 0; width: 100%; height: 70vh; background: #e8ebee; }
+#pvworksheet #pvviewer button[aria-pressed=true] { outline: 2px solid currentColor; }
+#pvworksheet #pvmessage:not(:empty) { padding: .5rem; }
+#pvworksheet .pvpanel label { display: inline-block; padding: .4rem; }
+@media (min-width: 1080px) {
+	#pvworksheet #pvlayout.withpreview { display: grid; grid-template-columns: minmax(0, 1fr) 46%; gap: 1.25rem; }
+}
+@media (max-width: 1079px) {
+	#pvworksheet #pvlayout.withpreview { display: flex; flex-direction: column-reverse; }
+	#pvworksheet #pvviewer { background: var(--colorbackbody,#fff); width: 100%; top: 3rem; z-index: 3; }
+	#pvworksheet #pvviewer iframe { height: 35vh; }
+}

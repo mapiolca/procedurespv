@@ -9,12 +9,12 @@ require_once __DIR__.'/../lib/consuel.lib.php';
 require_once __DIR__.'/../class/pvconsueldraft.class.php';
 require_once __DIR__.'/../class/pvconsuelsources.class.php';
 $langs->loadLangs(array('procedurespv@procedurespv','projects','products','admin'));
-if (!isModEnabled('procedurespv') || !isModEnabled('project') || !empty($user->socid) || !$user->hasRight('procedurespv','consuel','read')
+if (!isModEnabled('procedurespv') || !isModEnabled('powerplantpv') || !isModEnabled('project') || !empty($user->socid) || !$user->hasRight('procedurespv','consuel','read')
 	|| (!$user->hasRight('projet','lire') && !$user->hasRight('projet','all','lire'))) {
 	accessforbidden();
 }
 $root = dol_buildpath('/procedurespv/consuel/', 1);
-if (PV_CONSUEL_ENTRY === 'list') {
+if (in_array(PV_CONSUEL_ENTRY, array('list','blank','library','preview'), true)) {
 	return;
 }
 $object = new Consuel($db);

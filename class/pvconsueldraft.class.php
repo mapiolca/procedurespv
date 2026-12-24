@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__.'/consuel.class.php';
+require_once __DIR__.'/pvconsuelblank.class.php';
 
 /** One versioned worksheet per project, plant and form. Attachments are live references. */
 final class PvConsuelDraft
@@ -98,7 +99,7 @@ final class PvConsuelDraft
 	 * @param list<string> $selected
 	 * @param array<int,string> $roles
 	 */
-	public function save(Project $project, int $plant, string $model, User $actor, int $revision, array $values, array $offered, array $selected, bool $remember, array $roles, ?PvConsuelSources $source = null, array $documents = array()): int
+	public function save(Project $project, int $plant, string $model, User $actor, int $revision, array $values, array $offered, array $selected, bool $remember, array $roles, ?PvConsuelSources $source = null, array $documents = array(), int $blankId = 0): int
 	{
 		$db = $this->db;
 		$uid = (int) $actor->id;
@@ -120,23 +121,29 @@ final class PvConsuelDraft
 			}
 			$row = $db->fetch_object($res);
 			$db->free($res);
+			if ($blankId) {
+				$blank = (new PvConsuelBlank($db, $actor))->read($blankId, true);
+				if ($row || $blank['revision'] !== $revision || $blank['model'] !== $model) {
+					throw new RuntimeException($row ? 'PVAlreadyLinked' : 'PVConflict');
+				}
+				if (!$db->query('UPDATE '.$table.' SET fk_project='.$this->projectId.', fk_plant='.$plant
+					.' WHERE rowid='.$blankId.' AND entity='.$entity.' AND fk_project IS NULL')) {
+					throw new RuntimeException('PVDatabase');
+				}
+				$row = (object) array('rowid'=>$blankId, 'revision'=>$revision);
+			}
 			if ((int) ($row->revision ?? 0) !== $revision) {
 				throw new RuntimeException('PVConflict');
 			}
 			$dossier = new Consuel($db);
-			if (is_object($row)) {
-				$id = (int) $row->rowid;
-				if ($dossier->fetch($id) <= 0 || !Consuel::editable($dossier->status)) {
-					throw new RuntimeException('PVLocked');
-				}
-				$ok = $db->query("UPDATE ".$table." SET revision = revision + 1, answers = '".$json."', fk_user_modif = ".$uid." WHERE ".$this->scope);
-			} else {
-				$ok = $db->query('INSERT INTO '.$table.' (entity,fk_project,fk_plant,form_code,answers,fk_user_modif) VALUES ('.$entity.','.((int) $project->id).','.$plant.",'".$db->escape($model)."','".$json."',".$uid.')');
-				$id = $ok ? (int) $db->last_insert_id($table) : 0;
-				if ($id > 0) {
-					$dossier->createForForm($id, $entity, $uid, 1);
-				}
+			if (!$row) {
+				throw new RuntimeException('PVConflict');
 			}
+			$id = (int) $row->rowid;
+			if ($dossier->fetch($id) <= 0 || !Consuel::editable($dossier->status)) {
+				throw new RuntimeException('PVLocked');
+			}
+			$ok = $db->query("UPDATE ".$table." SET revision = revision + 1, answers = '".$json."', fk_user_modif = ".$uid." WHERE ".$this->scope);
 			if (!$ok || !$id || !$db->query('DELETE FROM '.MAIN_DB_PREFIX.'pvproc_form_file WHERE entity = '.$entity.' AND fk_form = '.$id)) {
 				throw new RuntimeException('PVDatabase');
 			}

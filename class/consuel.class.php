@@ -19,6 +19,7 @@ class Consuel extends CommonObject
 	public $form_code;
 	public $revision;
 	public $date_creation;
+	public $fk_user_creat;
 
 	public const DRAFT = 0;
 	public const READY = 1;
@@ -127,7 +128,9 @@ class Consuel extends CommonObject
 			}
 			while ($row = $db->fetch_object($res)) {
 				$this->createForForm((int) $row->rowid, $entity, (int) $row->fk_user_modif, (int) $row->revision);
-				$this->linkScope((int) $row->rowid, (int) $row->fk_project, (int) $row->fk_plant);
+				if ($row->fk_project) {
+					$this->linkScope((int) $row->rowid, (int) $row->fk_project, (int) $row->fk_plant);
+				}
 			}
 			$db->free($res);
 			if (!$db->commit()) {
@@ -142,7 +145,7 @@ class Consuel extends CommonObject
 	public function fetch($id, $ref = null): int
 	{
 		global $conf;
-		$sql = 'SELECT c.rowid, c.entity, c.ref, c.status, c.date_creation, f.fk_project, f.fk_plant, f.form_code, f.revision'
+		$sql = 'SELECT c.rowid, c.entity, c.ref, c.status, c.fk_user_creat, c.date_creation, f.fk_project, f.fk_plant, f.form_code, f.revision'
 			.' FROM '.MAIN_DB_PREFIX.'pvproc_consuel c INNER JOIN '.MAIN_DB_PREFIX.'pvproc_project_form f ON f.rowid=c.rowid AND f.entity=c.entity'
 			.' WHERE c.entity='.((int) $conf->entity).' AND '.($id ? 'c.rowid='.((int) $id) : "c.ref='".$this->db->escape((string) $ref)."'");
 		$res = $this->db->query($sql);
@@ -158,6 +161,7 @@ class Consuel extends CommonObject
 		$this->entity = (int) $row->entity;
 		$this->ref = $row->ref;
 		$this->status = (int) $row->status;
+		$this->fk_user_creat = (int) $row->fk_user_creat;
 		$this->date_creation = $this->db->jdate($row->date_creation);
 		$this->fk_project = (int) $row->fk_project;
 		$this->fk_plant = (int) $row->fk_plant;
@@ -168,7 +172,7 @@ class Consuel extends CommonObject
 
 	public function getNomUrl($withpicto = 0, $option = ''): string
 	{
-		$url = dol_buildpath('/procedurespv/consuel/card.php', 1).'?id='.(int) $this->id;
+		$url = dol_buildpath('/procedurespv/consuel/'.($this->fk_project ? 'card' : 'blank').'.php', 1).'?id='.(int) $this->id;
 		return '<a href="'.$url.'">'.($withpicto ? img_picto('', $this->picto, 'class="pictofixedwidth"') : '').dol_escape_htmltag($this->ref).'</a>';
 	}
 

@@ -9,7 +9,7 @@ require_once DOL_DOCUMENT_ROOT.'/core/lib/pdf.lib.php';
 final class pdf_pvconsuel
 {
 	/** @param array<string,string> $answers */
-	public function technical(string $code, array $answers, Translate $langs): string
+	public function technical(string $code, array $answers, Translate $langs, array $marks = array()): string
 	{
 		$answers = PvConsuelForm::validate($code, $answers);
 		$map = PvConsuelForm::definition($code);
@@ -51,9 +51,26 @@ final class pdf_pvconsuel
 				$pdf->SetFont('dejavusans', '', $size);
 				$pdf->Text($x, $key === '' ? $y - 1.8 : $y - $size * 1.14, $text);
 			}
+			// A user-selected image is placed only on their one-off export, never in the stored PDFs or ZIP.
+			if ($marks && $n === $map['pages']) {
+				[$sx, $sy, $cx, $cy, $ch, $dy] = match ($code) {
+					'a5'=>array(288, 524, 417, 521, 136, 613),
+					'c22'=>array(295, 235, 423, 235, 99, 325),
+					'c5'=>array(298, 314, 422, 311, 135, 404),
+				};
+				foreach (array('signature'=>array($sx, $sy, 113, 70), 'cachet'=>array($cx, $cy, 151, $ch)) as $kind=>[$left,$top,$width,$height]) {
+					if (isset($marks[$kind])) {
+						[$data,$w,$h] = $marks[$kind];
+						$ratio = min($width / $w, $height / $h);
+						$pdf->Image('@'.$data, $left+($width-$w*$ratio)/2, $top+($height-$h*$ratio)/2, $w*$ratio, $h*$ratio, 'PNG');
+					}
+				}
+				$pdf->SetFont('dejavusans', '', 8);
+				$pdf->Text($sx+20, $dy-9, $marks['date']);
+			}
 			$pdf->SetFont('dejavusans', 'B', 7);
 			$pdf->SetTextColor(130, 48, 20);
-			$pdf->Text(194, 809, $langs->transnoentities('PVSignedNotice'));
+			$pdf->Text(194, 809, $langs->transnoentities($marks ? 'PVMarkNotice' : 'PVSignedNotice'));
 		}
 		return $pdf->Output('', 'S');
 	}

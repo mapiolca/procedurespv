@@ -29,6 +29,7 @@ if (!defined('DOL_DOCUMENT_ROOT') || empty($ready)) {
 /** @var bool $export */
 /** @var bool $import */
 /** @var PvConsuelSources $source */
+$blankMode = !empty($blankMode);
 $locked = $saved['id'] && !Consuel::editable($dossier->status);
 if ($saved['id']) {
 	print '<p>'.$dossier->getNomUrl(1).' '.$dossier->getLibStatut(5).' '.($locked ? $langs->trans('PVLocked') : '').'</p>';
@@ -43,41 +44,59 @@ if ($source->commercial) {
 if ($source->inventorySource) {
 	print '<p>'.$langs->trans('PVSource').' '.dol_escape_htmltag($source->inventorySource).'</p>';
 }
-print '<form id="pvworksheet" data-model="'.$model.'" method="post" action="'.$url.'">';
+print '<form id="pvworksheet" data-url="'.dol_buildpath('/procedurespv/consuel/preview.php',1).'" data-ref="'.$dossier->ref.'" data-number="'.date('Y', $dossier->date_creation).'-'.sprintf('%04d', $dossier->id).'" data-model="'.$model.'" method="post" action="'.$url.'">';
 print '<input type="hidden" name="token" value="'.newToken().'">';
-foreach (array('id'=>$id,'plant'=>$plant,'model'=>$model,'revision'=>$saved['revision'],'entitycheck'=>$conf->entity) as $key=>$v) {
+foreach (array('id'=>$id,'model'=>$model,'revision'=>$saved['revision'],'entitycheck'=>$conf->entity) as $key=>$v) {
 	print '<input type="hidden" name="'.$key.'" value="'.dol_escape_htmltag((string) $v).'">';
+}
+if (!$blankMode) {
+	print '<input type="hidden" name="plant" value="'.$plant.'">';
 }
 if ($locked) {
 	print '<fieldset disabled>';
 }
-print '<p>'.dol_escape_htmltag($object->ref.' • '.$source->plantRef.' • PRM / PDL '.$source->prm.' • '.$source->request).' — '.$langs->trans('PVRevision', $saved['revision']).'</p>';
-if ($source->products) {
-	print load_fiche_titre($langs->trans('PVInventory'));
-	print '<div class="div-table-responsive-no-min"><table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('Product').'</th><th>'.$langs->trans('Qty').'</th><th>'.$langs->trans('PVFamily').'</th><th>'.$langs->trans('PVData').'</th></tr>';
-	foreach ($source->products as $pid=>$line) {
-		$row = $line['data'];
-		$data = array();
-		foreach (array('pmax'=>'Pmax','isc'=>'Isc STC (A)','voc'=>'Voc STC (V)','phase_count'=>'Ph','nominal_energy'=>'kWh','nominal_voltage'=>'V DC') as $col=>$unit) {
-			if ($row->$col !== null) {
-				$data[] = $unit.' '.((float) $row->$col);
-			}
+if ($blankMode) {
+	print '<button hidden name="action" value="save"></button>';
+	print '<p>'.$langs->trans('PVLinkHelp').'</p><div class="fichecenter">';
+	$formproject = new FormProjets($db);
+	print $formproject->select_projects(-1, $target, 'target', 65, 0, 1, 0, 0, 0, 0, '', 1, 0, 'minwidth300');
+	if ($plants) {
+		$options = array(''=>'');
+		foreach ($plants as $pid=>$item) {
+			$options[$pid] = $item->ref.' – '.$item->label;
 		}
-		print '<tr class="oddeven"><td><a href="'.DOL_URL_ROOT.'/product/document.php?id='.$pid.'">'.dol_escape_htmltag($line['name']).'</a></td><td>'.$line['qty'].'</td>';
-		print '<td>'.Form::selectarray('role_'.$pid, $families, $roles[$pid]).'</td><td>'.dol_escape_htmltag(implode(' • ', $data)).'</td></tr>';
+		print ' '.$langs->trans('PVPlant').' '.Form::selectarray('plant', $options, $plant);
 	}
-	print '</table></div>';
-}
-print load_fiche_titre($langs->trans('PVFiles'));
-if ($fileOptions) {
-	print Form::multiselectarray('pdfs', $fileOptions, $selected, 0, 0, 'centpercent', 0, '100%', '', '', $langs->trans('PVChoosePdf'), 1);
-	if ($write && !$protected) {
-		print '<p>'.Form::selectarray('reuse', array('remember'=>$langs->trans('PVRemember'),'only'=>$langs->trans('PVOnly')), $saved['revision'] ? 'only' : 'remember').'</p>';
-	}
+	print ' <button class="button" name="action" value="attach">'.$langs->trans('PVAttach').'</button></div>';
 } else {
-	print '<p class="opacitymedium">'.$langs->trans('PVNoFiles').'</p>';
+	print '<p>'.dol_escape_htmltag($object->ref.' • '.$source->plantRef.' • PRM / PDL '.$source->prm.' • '.$source->request).' — '.$langs->trans('PVRevision', $saved['revision']).'</p>';
+	if ($source->products) {
+		print load_fiche_titre($langs->trans('PVInventory'));
+		print '<div class="div-table-responsive-no-min"><table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('Product').'</th><th>'.$langs->trans('Qty').'</th><th>'.$langs->trans('PVFamily').'</th><th>'.$langs->trans('PVData').'</th></tr>';
+		foreach ($source->products as $pid=>$line) {
+			$row = $line['data'];
+			$data = array();
+			foreach (array('pmax'=>'Pmax','isc'=>'Isc STC (A)','voc'=>'Voc STC (V)','phase_count'=>'Ph','nominal_energy'=>'kWh','nominal_voltage'=>'V DC') as $col=>$unit) {
+				if ($row->$col !== null) {
+					$data[] = $unit.' '.((float) $row->$col);
+				}
+			}
+			print '<tr class="oddeven"><td><a href="'.DOL_URL_ROOT.'/product/document.php?id='.$pid.'">'.dol_escape_htmltag($line['name']).'</a></td><td>'.$line['qty'].'</td>';
+			print '<td>'.Form::selectarray('role_'.$pid, $families, $roles[$pid]).'</td><td>'.dol_escape_htmltag(implode(' • ', $data)).'</td></tr>';
+		}
+		print '</table></div>';
+	}
+	print load_fiche_titre($langs->trans('PVFiles'));
+	if ($fileOptions) {
+		print Form::multiselectarray('pdfs', $fileOptions, $selected, 0, 0, 'centpercent', 0, '100%', '', '', $langs->trans('PVChoosePdf'), 1);
+		if ($write && !$protected) {
+			print '<p>'.Form::selectarray('reuse', array('remember'=>$langs->trans('PVRemember'),'only'=>$langs->trans('PVOnly')), $saved['revision'] ? 'only' : 'remember').'</p>';
+		}
+	} else {
+		print '<p class="opacitymedium">'.$langs->trans('PVNoFiles').'</p>';
+	}
+	print '<p>'.$langs->trans('PVRules').'</p>';
 }
-print '<p>'.$langs->trans('PVRules').'</p>';
 if ($import) {
 	print '<details><summary>'.$langs->trans('PVImport').'</summary><p>'.$langs->trans('PVImportHelp').'</p>';
 	print '<input type="file" id="pvlocal" accept=".json"><select id="pvchoice" class="flat minwidth200"></select>';
@@ -86,14 +105,28 @@ if ($import) {
 }
 print load_fiche_titre(PvConsuelForm::MODELS[$model]);
 print '<div class="warning">'.$langs->trans('PVReview').'</div>';
+require __DIR__.'/worksheet_tools.inc.php';
 print '<table class="border centpercent">';
+$sections = array('raccordement'=>'PVConnection', 'installateur'=>'PVSite', 'section_conducteurs'=>'PVInstallation',
+	'iscmax'=>'PVArray', 'marque_modele'=>'PVConversion', 'onduleur_type_5a'=>'PVConversion',
+	'protection_dc'=>'PVProtection', 'telephone_technique'=>'PVInstaller');
 $rules = PvConsuelForm::dependencies($def['placements']);
 $keys = array_unique(array_merge(array('raccordement','tableau_type','cas_raccordement'), array_keys($def['fields'])));
 foreach ($keys as $key) {
+	if (isset($sections[$key])) {
+		print '<tr class="liste_titre"><th colspan="2">'.$langs->trans($sections[$key]).'</th></tr>';
+	}
+	if ($key === 'iscmax') {
+		print '<tr class="oddeven pvpanel" data-page="'.($pages[$key] ?? 1).'"><td colspan="2">';
+		foreach (PvConsuelForm::PANEL as $name) {
+			print '<label>'.$langs->trans('PVQ'.$name).' <input class="flat" size="'.($name === 'panneau_modele' ? 22 : 8).'" maxlength="160" name="pv_'.$name.'" value="'.dol_escape_htmltag($values[$name] ?? '').'"></label>';
+		}
+		print '<p><output id="pvresult"></output> <button type="button" class="button" id="pvcopy">'.$langs->trans('PVTransfer').'</button></p><span class="opacitymedium">'.$langs->trans('PVSTC').'</span></td></tr>';
+	}
 	$options = $def['fields'][$key];
 	$value = $values[$key] ?? '';
 	$name = 'pv_'.$key;
-	print '<tr class="oddeven" data-field="'.$key.'" data-when="'.dol_escape_htmltag(json_encode($rules[$key] ?? array(), JSON_THROW_ON_ERROR)).'"><td class="titlefield">'.$langs->trans('PVQ'.$key).'</td><td>';
+	print '<tr class="oddeven" data-page="'.($pages[$key] ?? 1).'" data-field="'.$key.'" data-when="'.dol_escape_htmltag(json_encode($rules[$key] ?? array(), JSON_THROW_ON_ERROR)).'"><td class="titlefield">'.$langs->trans('PVQ'.$key).'</td><td>';
 	if ($options) {
 		$labels = array(''=>'');
 		foreach ($options as $option) {
@@ -110,20 +143,26 @@ foreach ($keys as $key) {
 		$time = preg_match('~^(\d\d)/(\d\d)/(\d{4})$~D', $value, $parts) ? dol_mktime(12, 0, 0, (int) $parts[2], (int) $parts[1], (int) $parts[3]) : '';
 		print $form->selectDate($time, $name, 0, 0, 1, 'pvworksheet');
 	} else {
-		print '<input type="text" class="flat minwidth200 maxwidthonsmartphone" name="'.$name.'" maxlength="160" value="'.dol_escape_htmltag($value).'">';
+		print '<input type="text" class="flat minwidth200 maxwidthonsmartphone" '.(in_array($key, array('commune','code_postal'), true) ? 'list="list_'.$key.'"' : '').' name="'.$name.'" maxlength="160" value="'.dol_escape_htmltag($value).'">';
 	}
 	if (isset($source->values[$key]) && $source->values[$key] !== '' && $source->values[$key] !== $value) {
 		print ' <span class="opacitymedium">'.$langs->trans('PVSource').' '.dol_escape_htmltag($source->values[$key]).'</span>';
 	}
 	print '</td></tr>';
 }
-print '</table><input type="hidden" name="complete" value="1"><div class="center">';
+print '</table><datalist id="list_code_postal"></datalist><datalist id="list_commune"></datalist></div>';
+print '<aside id="pvviewer" hidden>';
+for ($n=1; $n <= $def['pages']; $n++) {
+	print '<button type="button" data-index="'.$n.'" class="button">'.$langs->trans('Page').' '.$n.'</button>';
+}
+print '<iframe title="'.$langs->trans('PVPreview').'"></iframe></aside></div>';
+print '<input type="hidden" name="complete" value="1"><div class="center">';
 if ($write && !$protected) {
-	print '<button type="submit" class="button" name="action" value="save">'.$langs->trans('PVSave').'</button>';
+	print '<button type="submit" class="button" name="action" value="save">'.$langs->trans($blankMode ? 'Save' : 'PVSave').'</button>';
 }
 if ($canDownload) {
 	print '<button class="button" type="submit" name="action" value="download">'.$langs->trans('PVDownload').'</button>';
-} elseif ($export && !$locked) {
+} elseif (!$blankMode && $export && !$locked) {
 	print '<p class="warning">'.$langs->trans('PVSetupNeeded').'</p>';
 }
 print '</div>'.($locked ? '</fieldset>' : '').'</form>';

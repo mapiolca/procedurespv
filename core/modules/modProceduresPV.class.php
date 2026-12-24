@@ -26,18 +26,18 @@ class modProceduresPV extends DolibarrModules
 		$this->module_parts = array('models'=>1, 'hooks'=>array('projectOverview','powerplantdocument'));
 		$this->dirs = array('/procedurespv/temp');
 		$this->config_page_url = array('setup.php@procedurespv');
-		$this->depends = array('modProjet', 'modSociete');
+		$this->depends = array('modProjet', 'modSociete', 'modPowerPlantPV');
 		$this->phpmin = array(8, 0);
 		$this->need_dolibarr_version = array(20, 0);
 		$this->langfiles = array('procedurespv@procedurespv');
 		$this->tabs = array(
-			'project:+pvconsuel:PVConsuel:procedurespv@procedurespv:$user->hasRight("procedurespv","consuel","read") && !$user->socid:/procedurespv/project/consuel.php?id=__ID__',
+			'project:+pvconsuel:PVConsuel:procedurespv@procedurespv:$user->hasRight("procedurespv","consuel","read") && isModEnabled("powerplantpv") && !$user->socid:/procedurespv/project/consuel.php?id=__ID__',
 		);
 		$this->menu = array(array(
 			'fk_menu'=>'fk_mainmenu=project', 'type'=>'left', 'mainmenu'=>'project',
 			'leftmenu'=>'pvconsuel', 'titre'=>'PVDossiers', 'url'=>'/procedurespv/consuel/list.php',
 			'langs'=>'procedurespv@procedurespv', 'position'=>1100,
-			'enabled'=>'isModEnabled("procedurespv")', 'perms'=>'$user->hasRight("procedurespv","consuel","read")',
+			'enabled'=>'isModEnabled("procedurespv") && isModEnabled("powerplantpv")', 'perms'=>'$user->hasRight("procedurespv","consuel","read")',
 			'target'=>'', 'user'=>0,
 		));
 		$this->rights = array();
@@ -55,12 +55,32 @@ class modProceduresPV extends DolibarrModules
 
 	public function init($options = '')
 	{
-		global $conf;
+		global $conf, $langs;
+		// Native dependency activation normally runs *after* init(). Refuse
+		// before touching the schema or automatically enabling another module.
+		if (!isModEnabled('powerplantpv')
+			|| !is_readable(dol_buildpath('/powerplantpv/core/modules/modPowerPlantPV.class.php', 0))
+			|| !is_readable(dol_buildpath('/powerplantpv/class/powerplant.class.php', 0))
+			|| !is_readable(dol_buildpath('/powerplantpv/class/powerplantpvprojectlink.class.php', 0))) {
+			$langs->load('procedurespv@procedurespv');
+			$this->error = $langs->trans('PVPowerRequired');
+			return -1;
+		}
 		require_once DOL_DOCUMENT_ROOT.'/core/class/commonobject.class.php';
 		require_once __DIR__.'/../../class/consuel.class.php';
 		if ($this->_load_tables('/procedurespv/sql/') <= 0) {
 			return -1;
 		}
+		// A NULL project keeps unassigned drafts independent under the
+		// existing unique key. No project ID or link is fabricated.
+		$table = MAIN_DB_PREFIX.'pvproc_project_form';
+		$columns = $this->db->query("SHOW COLUMNS FROM ".$table." LIKE 'fk_project'");
+		if (!$columns || !($column = $this->db->fetch_object($columns))
+			|| ($column->Null === 'NO' && !$this->db->query('ALTER TABLE '.$table.' MODIFY fk_project integer NULL'))) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
+		$this->db->free($columns);
 		try {
 			(new Consuel($this->db))->migrateDrafts((int) $conf->entity);
 		} catch (Throwable $e) {

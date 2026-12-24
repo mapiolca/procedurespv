@@ -325,6 +325,15 @@ final class PvConsuelSources
 		foreach ($this->products as $line) {
 			$groups[$line['family']][] = $line;
 		}
+		if (count($groups['panel'] ?? array()) === 1) {
+			$panel = $groups['panel'][0];
+			$this->values['panneau_modele'] = $panel['name'];
+			foreach (array('voc','isc') as $col) {
+				if (isset($panel['data']->$col) && (float) $panel['data']->$col > 0) {
+					$this->values['panneau_'.$col] = (string) (float) $panel['data']->$col;
+				}
+			}
+		}
 		$inverters = array_merge($groups['micro'] ?? array(), $groups['inverter'] ?? array());
 		$batteries = $groups['battery'] ?? array();
 		if (count($inverters) !== 1 || count($batteries) > 1 || count($groups['panel'] ?? array()) > 1) {

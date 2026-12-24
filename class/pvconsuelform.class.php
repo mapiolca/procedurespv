@@ -6,6 +6,7 @@
 final class PvConsuelForm
 {
 	public const FAMILIES = array('panel','micro','inverter','battery','ac','dc','protection','backup','gateway','optimizer','other');
+	public const PANEL = array('panneau_modele','panneau_nb_serie','panneau_voc','panneau_isc');
 	public const MODELS = array('c22'=>'SC 144C2-2', 'a5'=>'SC 144A-5', 'c5'=>'SC 144C-5');
 
 	/** @param array<string,string> $answers */
@@ -96,6 +97,18 @@ final class PvConsuelForm
 			}
 			$clean['exception_case'] = $exception;
 			$clean['exception_reason'] = trim($reason);
+		}
+		foreach (self::PANEL as $name) {
+			$value = $input[$name] ?? '';
+			if ($value === '') {
+				continue;
+			}
+			if (!is_string($value) || mb_strlen($value) > 160 || preg_match('/[[:cntrl:]<>]/u', $value)
+				|| ($name === 'panneau_nb_serie' && !preg_match('/^[1-9][0-9]{0,4}$/D', $value))
+				|| (in_array($name, array('panneau_voc','panneau_isc'), true) && !preg_match('/^[0-9]{1,6}(?:[.,][0-9]{1,9})?$/D', $value))) {
+				throw new InvalidArgumentException('PVInvalid');
+			}
+			$clean[$name] = trim($value);
 		}
 		return $clean;
 	}

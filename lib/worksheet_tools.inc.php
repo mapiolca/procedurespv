@@ -1,0 +1,52 @@
+<?php
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+if (!defined('DOL_DOCUMENT_ROOT') || empty($ready)) {
+	exit;
+}
+$library = $write ? pvConsuelPreferences() : array();
+$encode = static fn($data)=>dol_escape_htmltag(json_encode($data, JSON_THROW_ON_ERROR | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_TAG));
+if ($write) {
+	print '<div class="pvtools" data-library="'.$encode(array_values($library)).'" data-source="'.$encode($source->values).'">';
+	if (!$blankMode) {
+		print '<button class="button" type="button" id="pvsource">'.$langs->trans('PVRefresh').'</button> ';
+	}
+	if ($library) {
+		print '<select class="flat minwidth200" id="pvcatalog"><option value=""></option>';
+		foreach (array_values($library) as $index=>$entry) {
+			$type = $entry['type'];
+			if ($type === 'town') {
+				continue;
+			}
+			$label = $type === 'installer' ? $langs->trans('PVInstaller') : $langs->trans('PVF'.PvConsuelLibrary::TYPES[$type]).' · '.dol_escape_htmltag($entry['nom']);
+			print '<option value="'.$index.'">'.$label.'</option>';
+		}
+		print '</select><button type="button" class="button" id="pvpick">'.$langs->trans('PVFill').'</button>';
+	}
+	print '<span id="pvchanged" role="status" data-label="'.dol_escape_htmltag($langs->transnoentities('PVChanged')).'"></span></div>';
+}
+if ($export && !$locked) {
+	print '<div class="pvtools">';
+	print '<button class="button" id="pvjson" type="button">'.$langs->trans('PVExportJSON').'</button>';
+	if ($availability['PVEngine'] && $availability[$model]) {
+		print '<button type="button" class="button" id="pvtoggle" aria-expanded="false">'.$langs->trans('PVPreview').'</button>';
+		print '<button type="button" class="button" id="pvpdf">'.$langs->trans('PVExportPDF').'</button>';
+		if ($write && extension_loaded('gd')) {
+			print '<details><summary>'.$langs->trans('PVMarked').'</summary><p>'.$langs->trans('PVMarkHelp').'</p>';
+			foreach (array('signature','cachet') as $kind) {
+				print '<label>'.$langs->trans('PVMark'.$kind).' <input type="file" id="pv'.$kind.'" accept="image/png,image/jpeg"></label> ';
+			}
+			print '<label>'.$langs->trans('Date').' <input type="date" id="pvmarkdate"></label>';
+			print '<p><label><input id="pvconfirm" type="checkbox"> '.$langs->trans('PVMarkConfirm').'</label></p>';
+			print '<button type="button" class="button" id="pvmarked">'.$langs->trans('PVMarked').'</button></details>';
+		}
+	}
+	print '<div id="pvmessage" role="status" data-error="'.dol_escape_htmltag($langs->transnoentities('PVFailure')).'"></div></div>';
+}
+print '<div id="pvlayout"><div class="pvquestions">';
+$pages = array();
+foreach ($def['placements'] as [$page,$x,$y,$field,$when]) {
+	$field = $field ?: array_key_last($when);
+	if ($field) {
+		$pages[$field] ??= $page;
+	}
+}
