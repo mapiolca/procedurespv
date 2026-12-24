@@ -10,8 +10,8 @@ if ($export) {
 	if (!$missing) {
 		print pvConsuelVersionLink($id, $version, 'zip', 'ZIP');
 	}
-	if ($entry->proof_name) {
-		print ' &nbsp; '.pvConsuelVersionLink($id, $version, 'proof', $entry->proof_name).dol_escape_htmltag($entry->proof_name);
+	if ($selectedVersion->proof_name) {
+		print ' &nbsp; '.pvConsuelVersionLink($id, $version, 'proof', $selectedVersion->proof_name).dol_escape_htmltag($selectedVersion->proof_name);
 	}
 	print '</p>';
 	if ($missing) {

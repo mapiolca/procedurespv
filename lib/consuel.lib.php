@@ -288,6 +288,6 @@ function pvConsuelActions(Consuel $item): array
 function pvConsuelVersionLink(int $id, int $number, string $kind, string $title): string
 {
 	$url = dol_buildpath('/procedurespv/consuel/file.php', 1).'?id='.$id.'&amp;version='.$number.'&amp;kind='.$kind;
-	return '<a href="'.$url.'" title="'.dol_escape_htmltag($title).'">'.img_picto($title, $kind === 'zip' ? 'fa-file-archive' : 'file', 'class="pictofixedwidth"')
+	return '<a class="inline-block nowraponall" href="'.$url.'" aria-label="'.dol_escape_htmltag($title).'" title="'.dol_escape_htmltag($title).'">'.img_picto($title, $kind === 'zip' ? 'fa-file-archive' : 'file', 'class="pictofixedwidth"')
 		.($kind === 'proof' ? '' : dol_escape_htmltag($title)).'</a>';
 }

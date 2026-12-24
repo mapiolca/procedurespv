@@ -24,7 +24,7 @@ foreach ($versions as $number=>$entry) {
 	if ($entry->proof_name && $export) {
 		print ' '.pvConsuelVersionLink($id, $number, 'proof', $entry->proof_name);
 	}
-	print '</td><td>'.$people[$uid].'</td><td>';
+	print '</td><td>'.$people[$uid].'</td><td class="nowraponall">';
 	if ($export) {
 		print pvConsuelVersionLink($id, $number, 'form', 'PDF').' '.pvConsuelVersionLink($id, $number, 'zip', 'ZIP');
 	}

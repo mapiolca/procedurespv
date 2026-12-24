@@ -112,9 +112,9 @@ if ($view === 'contacts') {
 	require __DIR__.'/tpl/documents.tpl.php';
 } else {
 	if ($version) {
-		$entry = $versions[$version];
+		$selectedVersion = $versions[$version];
 		print '<div class="info">'.img_picto('', 'fa-history', 'class="pictofixedwidth"')
-			.$langs->trans('PVReadOnlyVersion', $version, dol_print_date($db->jdate($entry->date_validation), 'dayhour')).'</div>';
+			.$langs->trans('PVReadOnlyVersion', $version, dol_print_date($db->jdate($selectedVersion->date_validation), 'dayhour')).'</div>';
 	}
 	$field = static function (string $label, string $html) use ($langs): void {
 		print '<tr><td class="titlefield">'.$langs->trans($label).'</td><td>'.($html !== '' ? $html : '<span class="opacitymedium">—</span>').'</td></tr>';
@@ -131,8 +131,8 @@ if ($view === 'contacts') {
 	$field('PVConnection', !empty($answers['raccordement']) ? $langs->trans('PVO'.$answers['raccordement']) : '');
 	$field('PVQcas_raccordement', $case ? $langs->trans('PVO'.$case) : '');
 	if ($version) {
-		$field('PVCorrectionReason', dol_escape_htmltag($entry->reason));
-		$field('PVDepositedOn', $entry->date_deposit ? dol_print_date($db->jdate($entry->date_deposit), 'dayhour') : '');
+		$field('PVCorrectionReason', dol_escape_htmltag($selectedVersion->reason));
+		$field('PVDepositedOn', $selectedVersion->date_deposit ? dol_print_date($db->jdate($selectedVersion->date_deposit), 'dayhour') : '');
 	} else {
 		$field('PVWorksheet', '<a href="'.dol_escape_htmltag($worksheet).'">'.PvConsuelForm::MODELS[$object->form_code].'</a>');
 	}
