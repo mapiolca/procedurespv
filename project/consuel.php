@@ -3,9 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-if (isset($_GET['fromconsuel'])) {
-	$_GET['mainmenu'] ??= 'powerplantpv';
-}
+$_GET['mainmenu'] ??= 'powerplantpv';
 define('CSRFCHECK_WITH_TOKEN', 1);
 $loaded = 0;
 if (file_exists(__DIR__.'/../../main.inc.php')) {
@@ -23,7 +21,6 @@ if (!$loaded) {
 $langs->loadLangs(array('procedurespv@procedurespv', 'projects', 'products', 'admin'));
 
 require_once DOL_DOCUMENT_ROOT.'/projet/class/project.class.php';
-require_once DOL_DOCUMENT_ROOT.'/core/lib/project.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
 require_once __DIR__.'/../class/pvconsuelform.class.php';
 require_once __DIR__.'/../class/pvconsuelsources.class.php';
@@ -49,6 +46,12 @@ if ($posted && ($_SERVER['REQUEST_METHOD'] !== 'POST' || !currentToken() || !has
 	|| ($action === 'save' && !$write) || ($action === 'download' && !$export))) {
 	accessforbidden();
 }
+// Old project-tab bookmarks now point to the linked dossiers in the native overview.
+$overview = DOL_URL_ROOT.'/projet/element.php?id='.$id.'&mainmenu=project#table_procedurespv_consuel';
+if (!$posted && $model === '') {
+	header('Location: '.$overview);
+	exit;
+}
 $url = dol_buildpath('/procedurespv/project/consuel.php', 1);
 $form = new Form($db);
 $ready = false;
@@ -72,12 +75,7 @@ try {
 	if ($plant || !$plants) {
 		$source->loadCommercial($object, $user, $plant, count($plants) > 1);
 	}
-	$model = $model ?: $source->model;
 	$availability = PvConsuelForm::availability();
-	$plantOptions = array();
-	foreach ($plants as $pid=>$item) {
-		$plantOptions[$pid] = $item->ref.' - '.$item->label;
-	}
 	if ($model && ($plant || !$plants || GETPOSTISSET('plant'))) {
 		$def = PvConsuelForm::definition($model);
 		$draft = new PvConsuelDraft($db, $object, $plant, $model);
@@ -154,7 +152,7 @@ try {
 				}
 				$draft->save($object, $plant, $model, $user, $saved['revision'], $values, $source->files, $selected, GETPOST('reuse','aZ09',2) === 'remember', $roles, $source, $documents);
 				setEventMessages($langs->trans('RecordSaved'), null, 'mesgs');
-				header('Location: '.$url.'?id='.$id.'&plant='.$plant.'&model='.$model.(GETPOSTINT('fromconsuel') ? '&fromconsuel=1' : ''));
+				header('Location: '.$url.'?id='.$id.'&plant='.$plant.'&model='.$model);
 				exit;
 			}
 			if (!$canDownload) {
@@ -181,52 +179,20 @@ try {
 	}
 	setEventMessages($langs->trans(in_array($message, array('PVLocked','PVChoosePlant','PVInvalid','PVExceptionError','PVProtected','PVZipError','PVDatabase','PVConflict','PVRequired','PVSize','PVPlantsError','PVTemplateError','PVDirectory'), true) ? $message : 'PVFailure'), null, 'errors');
 }
-llxHeader('', $langs->trans('PVConsuel'), '', '', 0, 0, array('/procedurespv/js/consuel.js'), array('/procedurespv/js/consuel.css'));
-if ($ready && $saved['id'] && GETPOSTINT('fromconsuel')) {
-	$inConsuel = true;
-	pvConsuelBanner($dossier, 'worksheet', $object, $saved);
-	foreach (array_unique($source->warnings) as $warning) {
-		print '<div class="warning">'.$langs->trans($warning).'</div>';
-	}
-	require __DIR__.'/../lib/worksheet.inc.php';
-	print dol_get_fiche_end();
-	llxFooter();
-	$db->close();
+if (!$ready || !$saved['id']) {
+	header('Location: '.$overview);
 	exit;
 }
-$head = project_prepare_head($object);
-print dol_get_fiche_head($head, 'pvconsuel', $langs->trans('Project'), -1, 'project');
-dol_banner_tab($object, 'ref', '', 0, 'ref', 'ref');
-print pvConsuelToolbar();
-$rows = pvConsuelRows($id);
-if ($rows) {
-	print load_fiche_titre($langs->trans('PVDossiers')).pvConsuelTable($rows);
+llxHeader('', $langs->trans('PVConsuel'), '', '', 0, 0, array('/procedurespv/js/consuel.js'), array('/procedurespv/js/consuel.css'));
+pvConsuelBanner($dossier, 'worksheet', $object, $saved);
+if ($write && ($source->model || !empty($source->values['cas_raccordement']))) {
+	print '<p><strong>'.$langs->trans('PVSuggestion').'</strong> '.(PvConsuelForm::MODELS[$source->model] ?? '')
+		.(!empty($source->values['cas_raccordement']) ? ' '.$langs->trans('PVDetail'.$source->values['cas_raccordement']) : '').'</p>';
 }
-if (isset($plantOptions, $source)) {
-	print '<form method="get" action="'.$url.'"><input type="hidden" name="id" value="'.$id.'">';
-	if ($plantOptions) {
-		print $langs->trans('PVPlant').' '.Form::selectarray('plant', array(''=>'') + $plantOptions, $plant).' ';
-	}
-	print $langs->trans('PVModel').' '.Form::selectarray('model', array(''=>'') + PvConsuelForm::MODELS, $model);
-	print ' <button class="button">'.$langs->trans('PVOpen').'</button></form>';
-	print '<p>'.$langs->trans('PVModels').'</p>';
-	if ($source->model || !empty($source->values['cas_raccordement'])) {
-		print '<p><strong>'.$langs->trans('PVSuggestion').'</strong> '.(PvConsuelForm::MODELS[$source->model] ?? '')
-			.(!empty($source->values['cas_raccordement']) ? ' '.$langs->trans('PVDetail'.$source->values['cas_raccordement']) : '').'</p>';
-	}
-	foreach (array_unique($source->warnings) as $warning) {
-		print '<div class="warning">'.$langs->trans($warning).'</div>';
-	}
+foreach (array_unique($source->warnings) as $warning) {
+	print '<div class="warning">'.$langs->trans($warning).'</div>';
 }
-if ($ready && !$saved['id'] && $write) {
-	print '<form method="post" action="'.dol_buildpath('/procedurespv/consuel/blank.php', 1).'">';
-	foreach (array('action'=>'create','token'=>newToken(),'entitycheck'=>(int) $conf->entity,'model'=>$model,'target'=>$id,'plant'=>$plant) as $key=>$value) {
-		print '<input type="hidden" name="'.$key.'" value="'.dol_escape_htmltag((string) $value).'">';
-	}
-	print '<button class="button">'.$langs->trans('PVNew').' · '.PvConsuelForm::MODELS[$model].'</button></form>';
-} elseif ($ready && $saved['id']) {
-	require __DIR__.'/../lib/worksheet.inc.php';
-}
+require __DIR__.'/../lib/worksheet.inc.php';
 print dol_get_fiche_end();
 llxFooter();
 $db->close();

@@ -168,18 +168,6 @@ function pvConsuelPosted(string $model, ?array &$submitted = null): array
 	return PvConsuelForm::validate($model, $values);
 }
 
-function pvConsuelToolbar(): string
-{
-	global $langs, $user;
-	$root = dol_buildpath('/procedurespv/consuel/', 1);
-	$html = '<div class="tabsAction">';
-	if ($user->hasRight('procedurespv','consuel','write')) {
-		$html .= '<a class="butAction" href="'.$root.'blank.php">'.$langs->trans('PVNew').'</a>';
-		$html .= '<a class="butAction" href="'.$root.'library.php">'.$langs->trans('PVLibrary').'</a>';
-	}
-	return $html.'<a class="butAction" href="'.$root.'list.php">'.$langs->trans('PVDossiers').'</a></div>';
-}
-
 /** Suggestions are optional. A saved worksheet remains usable if preferences are unavailable. */
 function pvConsuelPreferences(): array
 {
@@ -201,7 +189,7 @@ function pvConsuelWorksheetUrl(Consuel $item): string
 	if (!$item->fk_project) {
 		return dol_buildpath('/procedurespv/consuel/blank.php', 1).'?id='.$item->id;
 	}
-	return dol_buildpath('/procedurespv/project/consuel.php', 1).'?id='.$item->fk_project.'&plant='.$item->fk_plant.'&model='.$item->form_code.'&fromconsuel=1';
+	return dol_buildpath('/procedurespv/project/consuel.php', 1).'?id='.$item->fk_project.'&plant='.$item->fk_plant.'&model='.$item->form_code;
 }
 
 /** Standard Dolibarr tabs and banner shared by linked and private worksheets. */

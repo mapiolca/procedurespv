@@ -31,9 +31,6 @@ class modProceduresPV extends DolibarrModules
 		$this->phpmin = array(8, 0);
 		$this->need_dolibarr_version = array(20, 0);
 		$this->langfiles = array('procedurespv@procedurespv');
-		$this->tabs = array(
-			'project:+pvconsuel:PVConsuel:procedurespv@procedurespv:$user->hasRight("procedurespv","consuel","read") && isModEnabled("powerplantpv") && !$user->socid:/procedurespv/project/consuel.php?id=__ID__',
-		);
 		$menu = array(
 			'type'=>'left', 'mainmenu'=>'powerplantpv', 'langs'=>'procedurespv@procedurespv',
 			'enabled'=>'isModEnabled("procedurespv") && isModEnabled("powerplantpv") && isModEnabled("project")',

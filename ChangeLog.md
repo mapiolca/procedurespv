@@ -2,6 +2,7 @@
 
 ## 1.0.0 — Recette Consuel
 
+- Suppression de l’onglet Consuel de la fiche projet après rechargement du module. La vue d’ensemble conserve les dossiers liés et la fiche Consuel donne accès au formulaire technique.
 - Suppression du raccourci latéral Dossiers Consuel de l’espace Projets après rechargement du module. Les liens depuis chaque projet sont conservés.
 - Recherche des communes et codes postaux dans le dictionnaire Dolibarr, avec recours à geo.api.gouv.fr uniquement pour les codes à cinq chiffres absents. Fin de la saisie des communes dans les préférences.
 - Consultation des caractéristiques détaillées des produits Dolibarr dans Matériel et préférences, recherche native depuis le brouillon et préremplissage commun aux centrales et aux pièces commerciales. Conservation des anciennes entrées personnelles V3.5 en lecture et export.
@@ -21,7 +22,7 @@
 - Génération des PDF à l’enregistrement, contrôle des pièces au téléchargement et recommandation du formulaire, du cas de raccordement et des annexes.
 
 - Correction du chargement des centrales liées en mode mono-entreprise et exclusion des composants remplacés de l’inventaire Consuel.
-- Remplacement du parcours de raccordement par l’onglet Consuel des projets. L’ancien code est conservé dans la version 0.1.0. Les anciennes tables et les documents existants ne sont pas supprimés.
+- Remplacement du parcours de raccordement par les dossiers Consuel. L’ancien code est conservé dans la version 0.1.0. Les anciennes tables et les documents existants ne sont pas supprimés.
 - Préparation de trois dossiers techniques, schéma de principe pour les cas 1 et 2, traitement distinct des exceptions motivées et génération d’une archive de relecture.
 - PowerPlantPV installé et actif obligatoire. Attestations légales facultatif. Choix des PDF et mémorisation des préférences produits par entité.
 - Création de huit tables de travail. Après remplacement complet du code, réactiver le module, attribuer les nouveaux droits et installer les fonds du sélecteur V3.5 dans chaque entité. Consulter le README pour les limites de recette.
