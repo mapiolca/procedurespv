@@ -25,7 +25,9 @@ final class PvConsuelLifecycle
 		$run = static function (string $sql) use ($db) {
 			$res = $db->query($sql);
 			if (!$res) {
-				throw new RuntimeException('PVDatabase');
+				// Save the database diagnostic before rollback clears it. Only the module
+				// administrator sees this, and no worksheet answers are queried here.
+				throw new RuntimeException('ProceduresPV • '.$db->lasterror());
 			}
 			return $res;
 		};
@@ -33,7 +35,7 @@ final class PvConsuelLifecycle
 			throw new RuntimeException('PVDatabase');
 		}
 		try {
-			$rank = 45000900;
+			$rank = 4500;
 			$marker = 'PROCEDURESPV_AGENDA_INITIALIZED';
 			$existing = $run("SELECT rowid FROM ".$prefix."const WHERE entity=".$entity." AND name='".$marker."'");
 			$first = !$db->fetch_object($existing);

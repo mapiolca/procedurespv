@@ -107,7 +107,7 @@ class modProceduresPV extends DolibarrModules
 			(new Consuel($this->db))->migrateDrafts((int) $conf->entity);
 			PvConsuelLifecycle::install($this->db, (int) $conf->entity);
 		} catch (Throwable $e) {
-			$this->error = $e->getMessage();
+			$this->error = dol_escape_htmltag($e->getMessage());
 			return -1;
 		}
 		return $this->_init(array(), $options);

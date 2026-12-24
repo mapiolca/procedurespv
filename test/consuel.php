@@ -231,7 +231,7 @@ foreach (array(1,2,3,2,4,0,1,2,5) as $status) {
 	}
 }
 $u->id = 8;
-verify($db->pdo->query('SELECT role,uid FROM contacts WHERE item=1 ORDER BY role')->fetchAll(PDO::FETCH_KEY_PAIR) === array('AUTHOR'=>8,'FOLLOWUP'=>15,'SUBMITTER'=>12), 'native roles follow responsible users without duplicates');
+verify(array_map('intval', $db->pdo->query('SELECT role,uid FROM contacts WHERE item=1 ORDER BY role')->fetchAll(PDO::FETCH_KEY_PAIR)) === array('AUTHOR'=>8,'FOLLOWUP'=>15,'SUBMITTER'=>12), 'native roles follow responsible users without duplicates');
 verify((int) $db->pdo->query("SELECT COUNT(*) FROM eventlog WHERE code='PROCEDURESPV_CONSUEL_SUBMIT'")->fetchColumn() === 3, 'one event per submission');
 verify(!$item->nextStatuses() && (int) $db->pdo->query('SELECT COUNT(*) FROM erp_pvproc_consuel_event')->fetchColumn() === 10, 'visa terminal and history');
 $p->id = 2;
@@ -256,7 +256,7 @@ PvConsuelLifecycle::install($db, 2);
 verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_const WHERE name LIKE 'MAIN_AGENDA_%'")->fetchColumn() === 19, 'preserve disabled action across entities and reload');
 verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_c_action_trigger WHERE elementtype='consuel@procedurespv'")->fetchColumn() === 10, 'no duplicate dictionary entries');
 verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_c_type_contact WHERE element='consuel' AND source='internal'")->fetchColumn() === 3, 'three internal roles');
-verify($db->pdo->query("SELECT t.code,ec.fk_socpeople FROM erp_element_contact ec JOIN erp_c_type_contact t ON ec.fk_c_type_contact=t.rowid WHERE ec.element_id=1 ORDER BY t.code")->fetchAll(PDO::FETCH_KEY_PAIR) === array('AUTHOR'=>8,'FOLLOWUP'=>15,'SUBMITTER'=>12), 'restored contacts agree with latest actions');
+verify(array_map('intval', $db->pdo->query("SELECT t.code,ec.fk_socpeople FROM erp_element_contact ec JOIN erp_c_type_contact t ON ec.fk_c_type_contact=t.rowid WHERE ec.element_id=1 ORDER BY t.code")->fetchAll(PDO::FETCH_KEY_PAIR)) === array('AUTHOR'=>8,'FOLLOWUP'=>15,'SUBMITTER'=>12), 'restored contacts agree with latest actions');
 verify((int) $db->pdo->query('SELECT COUNT(*) FROM erp_element_contact')->fetchColumn() === 6, 'existing links are not duplicated');
 $conf->entity = 2;
 verify($item->fetch(1) === 0, 'foreign entity hidden');
