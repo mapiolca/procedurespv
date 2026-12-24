@@ -279,6 +279,49 @@ $inventory = array(
 );
 verify(PvConsuelSources::recommendedFiles($inventory, array('user','stale')) === array('user','file','legal','product'), 'file recommendations');
 verify(PvConsuelSources::family('', 'Micro-onduleur PV test', null) === 'micro', 'product fallback');
+$product = (object) array('ref'=>'P-1', 'label'=>'Nova 455', 'array_options'=>array('options_product_photovoltaic_brand'=>'Nova'));
+verify(PvConsuelProducts::modelName($product) === 'Nova 455', 'do not duplicate a brand already in the label');
+$product->array_options = array('options_product_photovoltaic_manufacturer'=>'ABC');
+verify(PvConsuelProducts::modelName($product) === 'ABC Nova 455', 'manufacturer fallback');
+$product->label = '<unsafe>';
+verify(PvConsuelProducts::modelName($product) === '', 'reject invalid model text');
+verify(!PvConsuelProducts::read($db, $u, null), 'catalogue needs product rights');
+$line = static function (string $family, array $data, string $qty = '1') {
+	return array('family'=>$family, 'model'=>'Example', 'qty'=>$qty, 'specs'=>PvConsuelProducts::specifications((object) $data));
+};
+$module = $line('panel', array('code'=>'MODULE','pmax'=>455,'voc'=>'40.312000','isc'=>'13.89','nominal_energy'=>25), '10');
+verify($module['specs'] === array('pmax'=>'455','voc'=>'40.312','isc'=>'13.89'), 'positive module values only, no stale battery attributes');
+verify(!PvConsuelProducts::specifications((object) array('code'=>'MODULE','voc'=>-2,'isc'=>0,'pmax'=>'invalid')), 'invalid values are missing');
+foreach (array_keys(PvConsuelForm::MODELS) as $code) {
+	$fields = PvConsuelProducts::fields($module, $code);
+	verify($fields === array('panneau_modele'=>'Example','panneau_voc'=>'40.312','panneau_isc'=>'13.89'), 'STC values without inferred series or generator maxima');
+	verify(!PvConsuelProducts::compatible($fields, array('panneau_modele'=>'Other')), 'different models must not mix');
+}
+$micro = $line('micro', array('code'=>'ONDULE','is_microinverter'=>1,'phase_count'=>1,'anti_islanding'=>1,'insulation_monitoring'=>1), '5');
+verify(PvConsuelProducts::fields($micro, 'c22') === array('marque_modele'=>'Example','onduleur_type'=>'mono','nb_onduleurs'=>'5'), 'micro nameplate does not establish isolation or disconnection');
+verify(!PvConsuelProducts::fields($micro,'a5'), 'incompatible inverter');
+$inv = $line('inverter', array('code'=>'ONDULE','is_microinverter'=>0,'phase_count'=>3));
+verify($inv['specs']['micro'] === false && PvConsuelProducts::fields($inv, 'a5')['onduleur_type'] === 'tri', 'explicit non-micro inverter');
+verify(PvConsuelProducts::fields($inv, 'c5')['onduleur_type_5a'] === 'tri', 'inverter in section 5a');
+$battery = array('code'=>'BATTER','storage_type'=>'BATTERY_MODULE','nominal_energy'=>'5.12000000','nominal_voltage'=>'51.2','voltage_max'=>'58.4','chemistry'=>'LFP');
+$bank = $line('battery', $battery, '3');
+verify(PvConsuelProducts::fields($bank,'c5') === array('batterie_famille'=>'lithium','nb_batteries_lithium'=>'3'), 'no wiring assumption or charger identity for battery modules');
+verify(!PvConsuelProducts::fields($bank,'c22'), 'battery module alone is not a microcharger system');
+verify(!PvConsuelProducts::fields($line('battery', array('battery_kit'=>1)+$battery),'c5'), 'kit requires composition checks');
+$hybrid = $line('battery', array('storage_type'=>'HYBRID_ALL_IN_ONE','phase_count'=>3,'chemistry'=>'LEAD_ACID')+$battery);
+verify(PvConsuelProducts::fields($hybrid,'c5') === array('batterie_famille'=>'plomb','tension_dc_batterie'=>'58.4','reference_onduleur_chargeur'=>'Example','onduleur_type_5b'=>'tri'), 'use maximum charged voltage for a single hybrid unit');
+$ac = $line('battery', array('storage_type'=>'AC_COUPLED_ALL_IN_ONE','phase_count'=>1,'is_microinverter'=>1)+$battery, '2');
+$acFields = PvConsuelProducts::fields($ac,'c22');
+verify($acFields['nb_sous_ensembles']==='2' && $acFields['energie_unitaire']==='5.12' && $acFields['onduleur_batterie_type']==='mono', 'verified AC micro storage');
+verify(!PvConsuelProducts::fields($ac,'c5'), 'do not suggest micro storage on C5');
+verify(!isset(PvConsuelProducts::fields($line('battery', $battery, ''),'c5')['tension_dc_batterie']), 'no total voltage without inventory');
+$src = (new ReflectionClass(PvConsuelSources::class))->newInstanceWithoutConstructor();
+$src->products = array(1=>$module,2=>$module,3=>$micro);
+$suggested = $src->suggestions('c22', array(), array());
+verify(!isset($suggested['panneau_voc']) && $suggested['nb_onduleurs']==='5', 'mixed panel references do not prevent single inverter suggestions');
+verify(isset($src->suggestions('c22', array(2=>'other'), array())['panneau_voc']), 'saved role correction narrows suggestions');
+verify(!isset($src->suggestions('c22', array(2=>'other'), array('panneau_modele'=>'Other'))['panneau_voc']), 'protect manual model on attachment');
+
 $conf->entity = $p->entity = $p->id = 1;
 $item = new Consuel($db);
 verify($item->fetch(1) === 1 && $item->ref === '(PROV1)' && $item->status === Consuel::DRAFT, 'numbered draft');

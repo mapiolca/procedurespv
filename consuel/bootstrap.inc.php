@@ -18,7 +18,7 @@ if (!isModEnabled('procedurespv') || !isModEnabled('powerplantpv') || !isModEnab
 	accessforbidden();
 }
 $root = dol_buildpath('/procedurespv/consuel/', 1);
-if (in_array(PV_CONSUEL_ENTRY, array('index','list','blank','library','preview','stats'), true)) {
+if (in_array(PV_CONSUEL_ENTRY, array('index','list','blank','library','products','preview','stats'), true)) {
 	return;
 }
 $object = new Consuel($db);

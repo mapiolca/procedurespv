@@ -142,12 +142,7 @@ final class PvConsuelRenderer
 			$pdf->MultiCell(180, 6, $langs->transnoentities('PVSource').' • '.$src->inventorySource, 0, 'L');
 		}
 		foreach ($src->products as $id => $line) {
-			$details = array();
-			foreach (array('pmax'=>'Wp', 'phase_count'=>'ph', 'nominal_energy'=>'kWh') as $field=>$unit) {
-				if (!empty($line['data']->$field)) {
-					$details[] = ((float) $line['data']->$field).' '.$unit;
-				}
-			}
+			$details = PvConsuelProducts::details($line['specs'], $langs);
 			$pdf->MultiCell(180, 6, $langs->transnoentities('PVF'.$families[$id]).'   /   '.$line['qty'].' × '.$line['name']
 				.($details ? '   •   '.implode('   •   ', $details) : ''), 'B', 'L');
 		}

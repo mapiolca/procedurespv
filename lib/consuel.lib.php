@@ -190,7 +190,7 @@ function pvConsuelPreferences(?array $values = null): array
 	try {
 		$library = new PvConsuelLibrary($db, $user);
 		if ($values === null) {
-			return $library->entries();
+			return array_filter($library->entries(), static fn($item)=>in_array($item['type'], array('town','installer'), true));
 		}
 		$library->learnTown($values);
 	} catch (Throwable $e) {
@@ -345,4 +345,20 @@ function pvConsuelVersionLink(int $id, int $number, string $kind, string $title)
 	$url = dol_buildpath('/procedurespv/consuel/file.php', 1).'?id='.$id.'&amp;version='.$number.'&amp;kind='.$kind;
 	return '<a class="inline-block nowraponall" href="'.$url.'" aria-label="'.dol_escape_htmltag($title).'" title="'.dol_escape_htmltag($title).'">'.img_picto($title, $kind === 'zip' ? 'fa-file-archive' : 'file', 'class="pictofixedwidth"')
 		.($kind === 'proof' ? '' : dol_escape_htmltag($title)).'</a>';
+}
+
+function pvConsuelProductUrl(int $id): string
+{
+	return dol_buildpath('/powerplantpv/product_detailedcaracteristics.php', 1).'?id='.$id;
+}
+
+function pvConsuelProductDetails(array $line): string
+{
+	global $langs;
+	$summary = dol_escape_htmltag(implode(' · ', PvConsuelProducts::details($line['specs'], $langs)));
+	$missing = PvConsuelProducts::missing($line, $langs);
+	if ($missing !== '') {
+		$summary .= ($summary ? '<br>' : '').'<span class="opacitymedium">'.img_warning().' '.dol_escape_htmltag($missing).'</span>';
+	}
+	return $summary;
 }

@@ -6,21 +6,26 @@ if (!defined('DOL_DOCUMENT_ROOT') || empty($ready)) {
 $library = $write ? pvConsuelPreferences() : array();
 $encode = static fn($data)=>dol_escape_htmltag(json_encode($data, JSON_THROW_ON_ERROR | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_TAG));
 if ($write) {
-	print '<div class="pvtools" data-library="'.$encode(array_values($library)).'" data-source="'.$encode($source->values).'">';
+	print '<div class="pvtools" data-library="'.$encode(array_values($library)).'" data-source="'.$encode($suggestions).'">';
 	if (!$blankMode) {
 		print '<button class="button" type="button" id="pvsource">'.$langs->trans('PVRefresh').'</button> ';
 	}
-	if (array_filter($library, static fn($entry)=>$entry['type'] !== 'town')) {
-		print '<select class="flat minwidth200" id="pvcatalog"><option value=""></option>';
-		foreach (array_values($library) as $index=>$entry) {
-			$type = $entry['type'];
-			if ($type === 'town') {
-				continue;
-			}
-			$label = $type === 'installer' ? $langs->trans('PVInstaller') : $langs->trans('PVF'.PvConsuelLibrary::TYPES[$type]).' · '.dol_escape_htmltag($entry['nom']);
-			print '<option value="'.$index.'">'.$label.'</option>';
+	foreach ($library as $entry) {
+		if ($entry['type'] === 'installer') {
+			print '<button type="button" class="button" id="pvinstaller">'.$langs->trans('PVInstaller').'</button>';
 		}
-		print '</select><button type="button" class="button" id="pvpick">'.$langs->trans('PVFill').'</button>';
+	}
+	if (!empty($conf->use_javascript_ajax) && PvConsuelProducts::allowed($user)) {
+		require_once DOL_DOCUMENT_ROOT.'/core/lib/ajax.lib.php';
+		print '<div class="marginbottomonly margintoponly"><label for="search_pvproduct">'.$langs->trans('Product').'</label> ';
+		print '<input class="flat minwidth250 maxwidthonsmartphone" id="search_pvproduct" name="search_pvproduct" autocomplete="off" placeholder="'.$langs->trans('PVProductSearch').'">';
+		print '<input type="hidden" id="pvproductdata">';
+		print ajax_autocompleter('', 'pvproduct', dol_buildpath('/procedurespv/consuel/products.php', 1),
+			'model='.$model.'&entitycheck='.(int) $conf->entity, 2, 0,
+			array('update'=>array('pvproductdata'=>'productdata'), 'noresultlabel'=>$langs->trans('NoRecordFound')));
+		print ' <button type="button" class="button" id="pvuseproduct" data-conflict="'.dol_escape_htmltag($langs->transnoentities('PVProductConflict')).'" disabled>'.$langs->trans('PVFill').'</button>';
+		print '<div id="pvproductinfo" hidden><a target="_blank" rel="noopener">'.$langs->trans('PVProductDetails').'</a> · ';
+		print '<span data-empty="'.dol_escape_htmltag($langs->transnoentities('PVProductNoFields')).'"></span></div></div>';
 	}
 	print '<span id="pvchanged" role="status" data-label="'.dol_escape_htmltag($langs->transnoentities('PVChanged')).'"></span></div>';
 }

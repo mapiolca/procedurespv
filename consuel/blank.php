@@ -90,7 +90,7 @@ try {
 					$values = PvConsuelBlank::complete($model, $values, $item['specs']);
 				}
 			}
-			$values = PvConsuelBlank::complete($model, $values, $source->values);
+			$values = PvConsuelBlank::complete($model, $values, $source->suggestions($model, array(), $values));
 			$roles = array();
 			foreach ($source->products as $pid=>$item) {
 				$roles[$pid] = $item['family'];

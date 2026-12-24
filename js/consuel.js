@@ -107,9 +107,32 @@ jQuery(function ($) {
 		}
 		fill(f);
 	}
-	if (byId('pvpick')) {
-		if ($.fn.select2) $('#pvcatalog').select2({width:'resolve'});
-		byId('pvpick').onclick = () => apply(library[byId('pvcatalog').value]);
+	if (byId('pvinstaller')) byId('pvinstaller').onclick = () => apply(library.find(item => item.type === 'installer'));
+	const use = byId('pvuseproduct');
+	if (use) {
+		const info = byId('pvproductinfo');
+		const summary = info.querySelector('span');
+		let fields = {};
+		$('#search_pvproduct').on('input', () => {
+			fields = {};
+			use.disabled = info.hidden = true;
+		});
+		$('#pvproductdata').on('change', function () {
+			const product = JSON.parse(this.value || '{}');
+			fields = product.fields || {};
+			use.disabled = !Object.keys(fields).length;
+			info.hidden = !product.url;
+			info.querySelector('a').href = product.url || '';
+			summary.textContent = [product.summary, use.disabled && summary.dataset.empty].filter(Boolean).join(' · ');
+		});
+		use.onclick = () => {
+			const identity = ['panneau_modele','marque_modele','marque_modele_5a','reference_ensemble_batterie','reference_onduleur_chargeur','batterie_famille','batterie'];
+			if (identity.some(key => fields[key] && control(key)?.value && control(key).value !== fields[key])) {
+				byId('pvchanged').textContent = use.dataset.conflict;
+				return;
+			}
+			fill(fields);
+		};
 	}
 	const local = byId('pvlocal');
 	if (local) {

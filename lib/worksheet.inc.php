@@ -79,15 +79,13 @@ if ($blankMode) {
 		print load_fiche_titre($langs->trans('PVInventory'));
 		print '<div class="div-table-responsive-no-min"><table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('Product').'</th><th>'.$langs->trans('Qty').'</th><th>'.$langs->trans('PVFamily').'</th><th>'.$langs->trans('PVData').'</th></tr>';
 		foreach ($source->products as $pid=>$line) {
-			$row = $line['data'];
-			$data = array();
-			foreach (array('pmax'=>'Pmax','isc'=>'Isc STC (A)','voc'=>'Voc STC (V)','phase_count'=>'Ph','nominal_energy'=>'kWh','nominal_voltage'=>'V DC') as $col=>$unit) {
-				if ($row->$col !== null) {
-					$data[] = $unit.' '.((float) $row->$col);
-				}
+			$data = pvConsuelProductDetails($line);
+			if (isset(PvConsuelProducts::CATEGORIES[$line['category']])) {
+				$data .= ' <a href="'.pvConsuelProductUrl($pid).'" target="_blank" rel="noopener">'.img_picto($langs->trans('PVProductDetails'), 'fa-list-alt').'</a>';
 			}
-			print '<tr class="oddeven"><td><a href="'.DOL_URL_ROOT.'/product/document.php?id='.$pid.'">'.dol_escape_htmltag($line['name']).'</a></td><td>'.$line['qty'].'</td>';
-			print '<td>'.Form::selectarray('role_'.$pid, $families, $roles[$pid]).'</td><td>'.dol_escape_htmltag(implode(' • ', $data)).'</td></tr>';
+			print '<tr class="oddeven"><td>'.$line['product']->getNomUrl(1).' '.dol_escape_htmltag($line['product']->label);
+			print ' <a href="'.DOL_URL_ROOT.'/product/document.php?id='.$pid.'" target="_blank" rel="noopener">'.img_picto($langs->trans('Documents'), 'file').'</a></td><td>'.$line['qty'].'</td>';
+			print '<td>'.Form::selectarray('role_'.$pid, $families, $roles[$pid]).'</td><td>'.$data.'</td></tr>';
 		}
 		print '</table></div>';
 	}
@@ -110,6 +108,7 @@ if ($import) {
 }
 print load_fiche_titre(PvConsuelForm::MODELS[$model]);
 print '<div class="warning">'.$langs->trans('PVReview').'</div>';
+$suggestions = $blankMode ? array() : $source->suggestions($model, $roles, $values);
 require __DIR__.'/worksheet_tools.inc.php';
 print '<table class="border centpercent">';
 $sections = array('raccordement'=>'PVConnection', 'installateur'=>'PVSite', 'section_conducteurs'=>'PVInstallation',
@@ -150,8 +149,8 @@ foreach ($keys as $key) {
 	} else {
 		print '<input type="text" class="flat minwidth200 maxwidthonsmartphone" '.(in_array($key, array('commune','code_postal'), true) ? 'list="list_'.$key.'"' : '').' name="'.$name.'" maxlength="160" value="'.dol_escape_htmltag($value).'">';
 	}
-	if (isset($source->values[$key]) && $source->values[$key] !== '' && $source->values[$key] !== $value) {
-		print ' <span class="opacitymedium">'.$langs->trans('PVSource').' '.dol_escape_htmltag($source->values[$key]).'</span>';
+	if (isset($suggestions[$key]) && $suggestions[$key] !== '' && $suggestions[$key] !== $value) {
+		print ' <span class="opacitymedium">'.$langs->trans('PVSource').' '.dol_escape_htmltag($suggestions[$key]).'</span>';
 	}
 	print '</td></tr>';
 }

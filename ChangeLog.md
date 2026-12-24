@@ -2,6 +2,7 @@
 
 ## 1.0.0 — Recette Consuel
 
+- Consultation des caractéristiques détaillées des produits Dolibarr dans Matériel et préférences, recherche native depuis le brouillon et préremplissage commun aux centrales et aux pièces commerciales. Conservation des anciennes entrées personnelles V3.5 en lecture et export.
 - Accueil du menu Consuel avec graphiques natifs par état et formulaire, effectifs cliquables et derniers dossiers créés. Recharger le module pour actualiser le menu.
 - Picto de téléchargement à droite de la référence dans les listes Consuel, projet et centrale. Menu AJAX avec aperçu natif des PDF et téléchargement des documents accessibles.
 - Filtres de colonne, tris et sélecteur de colonnes natifs sur la liste Consuel. Conservation des critères entre les pages et lors du retour des statistiques.
