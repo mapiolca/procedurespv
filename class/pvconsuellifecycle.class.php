@@ -56,6 +56,10 @@ final class PvConsuelLifecycle
 			if ($first) {
 				$run("INSERT INTO ".$prefix."const (name,value,type,visible,entity) VALUES ('".$marker."','1','chaine',0,".$entity.")");
 			}
+			// The native link timestamp was renamed between Dolibarr 20 and 25.
+			$columns = $run("SHOW COLUMNS FROM ".$prefix."element_contact LIKE 'date_creation'");
+			$dateColumn = $db->fetch_object($columns) ? 'date_creation' : 'datecreate';
+			$db->free($columns);
 			$position = 0;
 			foreach (self::ROLES as $role=>$label) {
 				$run("INSERT INTO ".$prefix."c_type_contact (element,source,code,libelle,active,module,position)"
@@ -64,15 +68,17 @@ final class PvConsuelLifecycle
 				// Backfill missing links only. The first draft event is creation, not follow-up.
 				$from = $prefix.'pvproc_consuel c';
 				$actor = 'c.fk_user_creat';
+				$date = 'c.date_creation';
 				if ($role !== 'AUTHOR') {
 					$states = $role === 'SUBMITTER' ? '2' : '2,3,4,5,6';
 					$from .= ' JOIN '.$prefix.'pvproc_consuel_event e ON e.entity=c.entity AND e.fk_consuel=c.rowid'
 						.' AND e.revision=(SELECT MAX(h.revision) FROM '.$prefix.'pvproc_consuel_event h'
 						.' WHERE h.entity=c.entity AND h.fk_consuel=c.rowid AND h.status IN ('.$states.'))';
 					$actor = 'e.fk_user';
+					$date = 'e.date_event';
 				}
-				$run('INSERT INTO '.$prefix.'element_contact (datecreate,statut,element_id,fk_c_type_contact,fk_socpeople)'
-					.' SELECT CURRENT_TIMESTAMP,4,c.rowid,t.rowid,'.$actor.' FROM '.$from
+				$run('INSERT INTO '.$prefix.'element_contact ('.$dateColumn.',statut,element_id,fk_c_type_contact,fk_socpeople)'
+					.' SELECT '.$date.',4,c.rowid,t.rowid,'.$actor.' FROM '.$from
 					." JOIN ".$prefix."c_type_contact t ON t.element='consuel' AND t.source='internal' AND t.code='".$role."'"
 					.' LEFT JOIN '.$prefix.'element_contact l ON l.element_id=c.rowid AND l.fk_c_type_contact=t.rowid'
 					.' WHERE c.entity='.$entity.' AND l.rowid IS NULL AND '.$actor.'>0');

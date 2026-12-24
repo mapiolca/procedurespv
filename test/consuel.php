@@ -134,6 +134,9 @@ final class MemoryDB
 	public function escape($s) { return substr($this->pdo->quote($s), 1, -1); }
 	public function query($sql)
 	{
+		if ($sql === "SHOW COLUMNS FROM erp_element_contact LIKE 'date_creation'") {
+			return $this->pdo->query("SELECT name FROM pragma_table_info('erp_element_contact') WHERE name='date_creation'");
+		}
 		$sql = str_replace(' FOR UPDATE', '', $sql);
 		$sql = str_replace(' ON DUPLICATE KEY UPDATE ', ' ON CONFLICT DO UPDATE SET ', $sql);
 		return $this->pdo->query($sql);
@@ -252,6 +255,7 @@ PvConsuelLifecycle::install($db, 1);
 verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_const WHERE entity=1 AND name LIKE 'MAIN_AGENDA_%' AND value='1'")->fetchColumn() === 10, 'automatic Agenda defaults');
 $db->pdo->exec("DELETE FROM erp_const WHERE name='MAIN_AGENDA_ACTIONAUTO_PROCEDURESPV_CONSUEL_MODIFY'");
 PvConsuelLifecycle::install($db, 1);
+$db->pdo->exec('ALTER TABLE erp_element_contact RENAME COLUMN datecreate TO date_creation');
 PvConsuelLifecycle::install($db, 2);
 verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_const WHERE name LIKE 'MAIN_AGENDA_%'")->fetchColumn() === 19, 'preserve disabled action across entities and reload');
 verify((int) $db->pdo->query("SELECT COUNT(*) FROM erp_c_action_trigger WHERE elementtype='consuel@procedurespv'")->fetchColumn() === 10, 'no duplicate dictionary entries');
